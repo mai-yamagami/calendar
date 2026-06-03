@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>社内カレンダー</title>
+
+<!-- ★★★ここを自分のSupabaseプロジェクトの値に書き換えてください★★★ -->
+<script>
+  const SUPABASE_URL = 'https://repkkbtozmpwbasriqmz.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlcGtrYnRvem1wd2Jhc3JpcW16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5NTMwNTMsImV4cCI6MjA5NTUyOTA1M30.UjO5uxcfEsupHEn3ap48ZZx046fI1K7pPg2Gr4aFEr8';
+</script>
+<!-- ★★★ここまで★★★ -->
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+/* Tabler Icons インライン定義 */
+.ti { display:inline-block; width:1em; height:1em; vertical-align:-0.125em; }
+.ti::before { font-family: 'tabler-icons'; font-style: normal; }
+</style>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.0.0/dist/tabler-icons.min.css" integrity="sha256-vkBXnloNenS6NaNVUFr2pFZu5LxGXXwKPYZHIg4TiJQ=" crossorigin="anonymous">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f5f4f0;
+  --surface: #ffffff;
+  --surface2: #f8f7f4;
+  --border: rgba(0,0,0,0.08);
+  --border2: rgba(0,0,0,0.14);
+  --text: #1a1a1a;
+  --text2: #666;
+  --text3: #999;
+  --accent: #2563EB;
+  --accent-light: #EFF6FF;
+  --danger: #DC2626;
+  --danger-light: #FEF2F2;
+  --success: #16A34A;
+  --success-light: #F0FDF4;
+  --warn: #D97706;
+  --warn-light: #FFFBEB;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.1);
+}
+body { font-family: 'Noto Sans JP', sans-serif; font-size: 14px; color: var(--text); background: var(--bg); min-height: 100vh; }
+.hidden { display: none !important; }
+button { cursor: pointer; font-family: inherit; }
+input, select, textarea { font-family: inherit; }
+
+/* ─── Toast ─── */
+#toast-wrap { position: fixed; top: 16px; right: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+.toast { background: var(--text); color: #fff; padding: 10px 16px; border-radius: var(--radius-sm); font-size: 13px; animation: slideIn 0.2s ease; max-width: 280px; }
+.toast.success { background: var(--success); }
+.toast.warn { background: var(--warn); }
+.toast.error { background: var(--danger); }
+@keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* ─── Login ─── */
+#loginScreen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.login-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 2rem; width: 100%; max-width: 360px; box-shadow: var(--shadow-md); }
+.login-logo { font-size: 22px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+.login-logo i { color: var(--accent); }
+.login-sub { color: var(--text2); font-size: 13px; margin-bottom: 1.5rem; }
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 4px; font-weight: 500; }
+.field input, .field select { width: 100%; padding: 9px 12px; border: 1px solid var(--border2); border-radius: var(--radius-sm); font-size: 14px; color: var(--text); background: var(--surface); transition: border-color 0.15s; }
+.field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
+.btn-primary { width: 100%; padding: 10px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; transition: opacity 0.15s; }
+.btn-primary:hover { opacity: 0.9; }
+.btn-primary:disabled { opacity: 0.5; }
+.login-err { color: var(--danger); font-size: 12px; margin-top: 8px; min-height: 18px; }
+
+/* ─── App Layout ─── */
+#mainScreen { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* ─── Header ─── */
+.header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 16px; height: 52px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 100; }
+.header-logo { font-size: 16px; font-weight: 700; flex: 1; display: flex; align-items: center; gap: 6px; }
+.header-logo i { color: var(--accent); font-size: 18px; }
+.user-chip { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+.avatar { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+.hdr-btn { height: 32px; padding: 0 10px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: transparent; color: var(--text); font-size: 12px; display: flex; align-items: center; gap: 4px; transition: background 0.15s; }
+.hdr-btn:hover { background: var(--surface2); }
+.hdr-btn.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+.hdr-btn.accent:hover { opacity: 0.9; background: var(--accent); }
+
+/* ─── Filters ─── */
+.filters { background: var(--surface); border-bottom: 1px solid var(--border); padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.filter-label { font-size: 11px; color: var(--text3); font-weight: 500; }
+.filters select { padding: 4px 8px; font-size: 12px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); height: 28px; }
+.tog-group { display: flex; border: 1px solid var(--border2); border-radius: var(--radius-sm); overflow: hidden; flex-shrink: 0; }
+.tog { padding: 4px 10px; font-size: 12px; background: transparent; border: none; color: var(--text2); transition: background 0.15s; white-space: nowrap; cursor: pointer; }
+.tog.active { background: var(--accent); color: #fff; }
+.dept-tog { padding: 4px 10px; font-size: 12px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: transparent; color: var(--text2); white-space: nowrap; cursor: pointer; transition: all 0.15s; }
+.dept-tog.active { color: #fff; border-color: transparent; }
+
+/* ─── Calendar ─── */
+.cal-wrap { padding: 14px 16px; flex: 1; }
+.cal-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.cal-nav h2 { font-size: 17px; font-weight: 700; flex: 1; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cal-dow { text-align: center; font-size: 11px; color: var(--text3); padding: 4px 0; font-weight: 500; }
+.cal-dow:first-child { color: #EF4444; }
+.cal-dow:last-child { color: var(--accent); }
+.cal-day { min-height: 88px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 5px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+.cal-day:hover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-light); }
+.cal-day.other-month { background: var(--surface2); }
+.cal-day.other-month .day-num { color: var(--text3); }
+.cal-day.today { border-color: var(--accent); }
+.cal-day.today .day-num { background: var(--accent); color: #fff; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.day-num { font-size: 12px; font-weight: 500; margin-bottom: 3px; color: var(--text2); line-height: 20px; }
+.cal-day:nth-child(7n+1) .day-num { color: #EF4444; }
+.cal-day:nth-child(7n+1).today .day-num { background: #EF4444; color: #fff; }
+.cal-day:nth-child(7n) .day-num { color: var(--accent); }
+.cal-day:nth-child(7n).today .day-num { background: var(--accent); color: #fff; }
+.event-pill { font-size: 10px; padding: 2px 5px; border-radius: 3px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; display: flex; align-items: center; gap: 3px; line-height: 1.4; }
+.event-pill:hover { filter: brightness(0.95); }
+.more-pills { font-size: 10px; color: var(--text3); padding: 1px 2px; }
+.cat-deal    { background: #EFF6FF; color: #1D4ED8; }
+.cat-mtg     { background: #F5F3FF; color: #6D28D9; }
+.cat-inner   { background: #F0FDF4; color: #15803D; }
+.cat-event   { background: #FFFBEB; color: #B45309; }
+.cat-vacation{ background: #FDF2F8; color: #BE185D; }
+.cat-room    { background: #FFF7ED; color: #C2410C; }
+.cat-car     { background: #F0FDF4; color: #065F46; }
+.cat-hanko   { background: #FFF1F2; color: #9F1239; }
+
+/* ─── Room Panel ─── */
+.room-panel { margin: 0 16px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.room-panel-header { padding: 10px 14px; font-size: 13px; font-weight: 500; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; color: var(--text2); flex-wrap: wrap; }
+.room-date-nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.room-date-nav button { height: 24px; width: 24px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: transparent; color: var(--text2); font-size: 11px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.room-date-nav button:hover { background: var(--surface2); }
+.room-date-label { font-size: 12px; color: var(--text); font-weight: 500; min-width: 80px; text-align: center; }
+.room-date-nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.room-date-nav button { height: 24px; width: 24px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: transparent; color: var(--text2); font-size: 11px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.room-date-nav button:hover { background: var(--surface2); }
+.room-date-label { font-size: 12px; color: var(--text); font-weight: 500; min-width: 80px; text-align: center; }
+.room-tabs { display: flex; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.room-tab { flex-shrink: 0; padding: 7px 12px; font-size: 12px; font-weight: 500; background: transparent; border: none; color: var(--text2); border-bottom: 2px solid transparent; transition: color 0.15s; cursor: pointer; }
+.room-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.room-tab { flex-shrink: 0; padding: 7px 12px; font-size: 12px; font-weight: 500; background: transparent; border: none; color: var(--text2); border-bottom: 2px solid transparent; transition: color 0.15s; cursor: pointer; }
+.room-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.room-list { padding: 6px 0; min-height: 48px; }
+.room-row { display: flex; align-items: center; gap: 10px; padding: 7px 14px; font-size: 12px; border-bottom: 1px solid var(--border); }
+.room-row:last-child { border-bottom: none; }
+.room-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.room-time { color: var(--text2); min-width: 80px; flex-shrink: 0; }
+.room-title { flex: 1; }
+.room-who { color: var(--text3); font-size: 11px; flex-shrink: 0; }
+.room-empty { padding: 12px 14px; font-size: 12px; color: var(--text3); }
+
+/* ─── Modal ─── */
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: flex-start; justify-content: center; padding: 60px 16px 16px; z-index: 500; overflow-y: auto; }
+.modal { background: var(--surface); border-radius: var(--radius); padding: 1.5rem; width: 100%; max-width: 440px; box-shadow: var(--shadow-md); }
+.modal-title { font-size: 16px; font-weight: 700; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 8px; }
+.attendee-chip { display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:12px;font-size:11px;font-weight:500;background:var(--accent-light);color:var(--accent); }
+.attendee-chip button { background:none;border:none;color:var(--accent);cursor:pointer;font-size:13px;line-height:1;padding:0 }
+.attendee-row { display:flex;align-items:center;gap:8px;padding:7px 12px;cursor:pointer;font-size:13px; }
+.attendee-row:hover { background:var(--surface2); }
+.attendee-row input[type=checkbox] { flex-shrink:0; }
+.cal-header-tabs { display:flex;gap:4px;padding:8px 16px 0;background:var(--surface);border-bottom:1px solid var(--border); }
+.cal-tab { padding:6px 14px;font-size:12px;font-weight:500;border:none;background:transparent;color:var(--text2);border-bottom:2px solid transparent;cursor:pointer;transition:all 0.15s; }
+.cal-tab.active { color:var(--accent);border-bottom-color:var(--accent); }
+.week-grid { display:grid;gap:2px; }
+.week-time-col { width:44px;flex-shrink:0;font-size:10px;color:var(--text3);text-align:right;padding-right:6px; }
+.week-day-col { flex:1;min-width:0; }
+.week-event { font-size:10px;padding:2px 4px;border-radius:3px;margin-bottom:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer; }
+.day-header-cell { text-align:center;font-size:11px;padding:4px;font-weight:500; }
+.time-slot { height:20px;border-top:1px solid var(--border);position:relative; }
+.dept-badge { display:inline-flex;align-items:center;padding:1px 5px;border-radius:8px;font-size:9px;font-weight:600;margin-left:2px; }
+.modal-title i { color: var(--accent); }
+.mfield { margin-bottom: 12px; }
+.mfield label { display: block; font-size: 12px; color: var(--text2); font-weight: 500; margin-bottom: 3px; }
+.mfield input, .mfield select, .mfield textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border2); border-radius: var(--radius-sm); font-size: 13px; color: var(--text); background: var(--surface); transition: border-color 0.15s; }
+.mfield input:focus, .mfield select:focus, .mfield textarea:focus { outline: none; border-color: var(--accent); }
+.mfield textarea { height: 64px; resize: vertical; }
+.mrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.toggle-row { display: flex; align-items: center; justify-content: space-between; background: var(--surface2); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 12px; }
+.toggle-row span { font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.sw { position: relative; width: 38px; height: 22px; }
+.sw input { opacity: 0; width: 0; height: 0; }
+.sw-track { position: absolute; inset: 0; background: var(--border2); border-radius: 11px; cursor: pointer; transition: background 0.2s; }
+.sw-track::before { content:''; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform 0.2s; }
+.sw input:checked + .sw-track { background: var(--accent); }
+.sw input:checked + .sw-track::before { transform: translateX(16px); }
+.warn-box { background: var(--warn-light); border: 1px solid #FDE68A; border-radius: var(--radius-sm); padding: 8px 10px; font-size: 12px; color: #92400E; margin-bottom: 10px; display: flex; align-items: flex-start; gap: 6px; }
+.warn-box i { flex-shrink: 0; margin-top: 1px; }
+.info-box { background: var(--accent-light); border: 1px solid #BFDBFE; border-radius: var(--radius-sm); padding: 8px 10px; font-size: 12px; color: #1E40AF; margin-bottom: 10px; display: flex; align-items: flex-start; gap: 6px; }
+.modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.btn-ghost { padding: 7px 14px; font-size: 13px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: transparent; color: var(--text); transition: background 0.15s; }
+.btn-ghost:hover { background: var(--surface2); }
+.btn-danger-ghost { padding: 7px 14px; font-size: 13px; border: 1px solid #FCA5A5; border-radius: var(--radius-sm); background: transparent; color: var(--danger); transition: background 0.15s; }
+.btn-danger-ghost:hover { background: var(--danger-light); }
+.btn-save { padding: 7px 16px; font-size: 13px; font-weight: 500; background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); transition: opacity 0.15s; }
+.btn-save:hover { opacity: 0.9; }
+
+/* ─── Detail Modal ─── */
+.detail-header { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.detail-cat-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; margin-top: 3px; }
+.detail-title { font-size: 16px; font-weight: 700; }
+.detail-meta { font-size: 13px; color: var(--text2); line-height: 1.8; margin-bottom: 10px; }
+.detail-meta i { width: 16px; font-size: 14px; vertical-align: -2px; margin-right: 4px; }
+.detail-note { background: var(--surface2); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 13px; color: var(--text); white-space: pre-wrap; margin-bottom: 12px; }
+.badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 500; }
+
+/* ─── Settings Modal ─── */
+.settings-section { margin-bottom: 20px; }
+.settings-section h4 { font-size: 13px; font-weight: 700; color: var(--text2); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+.notify-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.notify-opt { padding: 5px 12px; font-size: 12px; border: 1px solid var(--border2); border-radius: 20px; background: transparent; color: var(--text); transition: all 0.15s; }
+.notify-opt.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* ─── Admin Panel ─── */
+.admin-panel { padding: 1rem; max-height: 60vh; overflow-y: auto; }
+.admin-panel h4 { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+.user-list { margin-bottom: 16px; }
+.user-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.user-row:last-child { border-bottom: none; }
+.user-row .avatar { flex-shrink: 0; }
+.user-info { flex: 1; }
+.user-name { font-weight: 500; }
+.user-dept { font-size: 11px; color: var(--text2); }
+.user-badge { padding: 2px 7px; font-size: 10px; border-radius: 10px; font-weight: 500; }
+.badge-admin { background: var(--accent-light); color: var(--accent); }
+.badge-user { background: var(--surface2); color: var(--text2); }
+.add-user-form { background: var(--surface2); border-radius: var(--radius-sm); padding: 12px; border: 1px solid var(--border); }
+.add-user-form h5 { font-size: 12px; font-weight: 700; color: var(--text2); margin-bottom: 10px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.form-row input, .form-row select { padding: 7px 9px; font-size: 12px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+.form-row input:focus, .form-row select:focus { outline: none; border-color: var(--accent); }
+.color-pick { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.color-swatch { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: transform 0.1s; }
+.color-swatch.sel { border-color: var(--text); transform: scale(1.15); }
+
+/* ─── Notification popup ─── */
+.notif-popup { position: fixed; bottom: 20px; right: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow-md); max-width: 300px; z-index: 9000; animation: popIn 0.3s ease; }
+.notif-popup-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+.notif-popup-title i { color: var(--warn); }
+.notif-popup-body { font-size: 12px; color: var(--text2); }
+.notif-popup-close { position: absolute; top: 8px; right: 10px; background: none; border: none; color: var(--text3); font-size: 16px; cursor: pointer; }
+@keyframes popIn { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* ─── Loading ─── */
+.loader { display: flex; align-items: center; justify-content: center; min-height: 100vh; flex-direction: column; gap: 12px; }
+.spinner { width: 32px; height: 32px; border: 3px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─── Responsive ─── */
+@media (max-width: 600px) {
+  .cal-day { min-height: 60px; }
+  .event-pill { font-size: 9px; padding: 1px 4px; }
+  .header-logo span.full { display: none; }
+  .filters .filter-label { display: none; }
+}
+@media (max-width: 400px) {
+  .event-pill { display: none; }
+  .cal-day.has-events .day-num { position: relative; }
+  .cal-day.has-events .day-num::after { content:''; position: absolute; width: 4px; height: 4px; background: var(--accent); border-radius: 50%; bottom: -4px; left: 50%; transform: translateX(-50%); }
+}
+</style>
+</head>
+<body>
+
+<div id="toast-wrap"></div>
+
+<!-- ローディング -->
+<div class="loader" id="loader">
+  <div class="spinner"></div>
+  <div style="font-size:13px;color:var(--text2)">読み込み中...</div>
+</div>
+
+<!-- ログイン -->
+<div class="hidden" id="loginScreen">
+  <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1rem;">
+    <div class="login-card">
+      <div class="login-logo"><i class="ti ti-calendar-event"></i> 社内カレンダー</div>
+      <div class="login-sub">ログインしてください</div>
+      <div class="field">
+        <label>メールアドレス</label>
+        <input type="email" id="loginEmail" placeholder="you@company.com" autocomplete="email">
+      </div>
+      <div class="field">
+        <label>パスワード</label>
+        <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <button class="btn-primary" id="loginBtn" onclick="doLogin()">ログイン</button>
+      <div class="login-err" id="loginErr"></div>
+    </div>
+  </div>
+</div>
+
+<!-- メインアプリ -->
+<div class="hidden" id="mainScreen">
+  <div class="header">
+    <div class="header-logo">
+      <i class="ti ti-calendar-event"></i>
+      <span class="full">社内カレンダー</span>
+    </div>
+    <div class="user-chip">
+      <div class="avatar" id="headerAvatar"></div>
+      <span id="headerName" style="display:none" class="full"></span>
+    </div>
+    <button class="hdr-btn" id="notifyBtn" title="通知設定">🔔 通知</button>
+    <button class="hdr-btn hidden" id="adminBtn">⚙ 管理</button>
+    <button class="hdr-btn accent" id="addEvBtn">＋ 予定追加</button>
+    <button class="hdr-btn" id="logoutBtn">⏻ ログアウト</button>
+  </div>
+
+  <div class="filters" id="viewFilterBar"></div>
+  <div class="filters" style="padding-top:4px;padding-bottom:4px">
+    <span class="filter-label">カテゴリ</span>
+    <select id="catFilter" onchange="renderCal()">
+      <option value="">すべて</option>
+      <option value="deal">商談</option>
+      <option value="mtg">打ち合わせ</option>
+      <option value="inner">社内会議</option>
+      <option value="event">イベント</option>
+      <option value="vacation">有給消化</option>
+      <option value="room">応接室</option>
+      <option value="car">社用車</option>
+      <option value="hanko">印鑑</option>
+    </select>
+  </div>
+
+  <div class="cal-header-tabs">
+    <button class="cal-tab active" id="tabMonth" onclick="setCalView('month')">月</button>
+    <button class="cal-tab" id="tabWeek" onclick="setCalView('week')">週</button>
+    <button class="cal-tab" id="tab3day" onclick="setCalView('3day')">3日</button>
+    <button class="cal-tab" id="tabDay" onclick="setCalView('day')">日</button>
+  </div>
+  <div class="cal-wrap" id="calWrap">
+    <div class="cal-nav">
+      <button class="hdr-btn" onclick="moveMonth(-1)"><i class="ti ti-chevron-left"></i></button>
+      <h2 id="calTitle"></h2>
+      <button class="hdr-btn" onclick="moveMonth(1)"><i class="ti ti-chevron-right"></i></button>
+      <button class="hdr-btn" onclick="goToday()">今日</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+  </div>
+
+  <div class="room-panel">
+    <div class="room-panel-header">
+      <i class="ti ti-building"></i> リソース予約状況
+      <div class="room-date-nav">
+        <button onclick="moveResourceDate(-1)"><i class="ti ti-chevron-left"></i></button>
+        <span class="room-date-label" id="resourceDateLabel"></span>
+        <button onclick="moveResourceDate(1)"><i class="ti ti-chevron-right"></i></button>
+        <button class="hdr-btn" style="height:24px;font-size:11px;padding:0 8px" onclick="goResourceToday()">今日</button>
+      </div>
+    </div>
+    <div class="room-tabs" id="resourceTabs"></div>
+    <div class="room-list" id="roomList"></div>
+  </div>
+</div>
+
+<!-- 予定追加/編集モーダル -->
+<div class="modal-bg hidden" id="evModal">
+  <div class="modal">
+    <div class="modal-title"><i class="ti ti-calendar-plus"></i> <span id="evModalTitle">予定を追加</span></div>
+
+    <div class="mfield">
+      <label>タイトル <span style="color:var(--danger)">*</span></label>
+      <input type="text" id="evTitle" placeholder="予定のタイトル">
+    </div>
+    <div class="mrow">
+      <div class="mfield">
+        <label>開始日</label>
+        <input type="date" id="evDate">
+      </div>
+      <div class="mfield">
+        <label>終了日 <span style="font-size:10px;color:var(--text3)">（複数日の場合）</span></label>
+        <input type="date" id="evDateEnd">
+      </div>
+      <div class="mfield">
+        <label>カテゴリ</label>
+        <select id="evCat">
+          <option value="deal">🔵 商談</option>
+          <option value="mtg">🟣 打ち合わせ</option>
+          <option value="inner">🟢 社内会議</option>
+          <option value="event">🟡 イベント</option>
+          <option value="vacation">🩷 有給消化</option>
+        </select>
+      </div>
+    <div class="toggle-row" style="margin-bottom:12px">
+      <span><i class="ti ti-calendar-event" style="color:var(--accent)"></i> 終日</span>
+      <label class="sw"><input type="checkbox" id="evAllDay" onchange="toggleAllDay()"><span class="sw-track"></span></label>
+    </div>
+      <div class="mfield" id="startTimeWrap">
+        <label>開始時間</label>
+        <input type="time" id="evStart" value="09:00" step="600" onchange="checkConflict()">
+      </div>
+      <div class="mfield" id="endTimeWrap">
+        <label>終了時間</label>
+        <input type="time" id="evEnd" value="10:00" step="600" onchange="checkConflict()">
+      </div>
+    </div>
+
+    <div style="background:var(--surface2);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:12px;border:1px solid var(--border)">
+      <div style="font-size:12px;font-weight:500;color:var(--text2);margin-bottom:8px"><i class="ti ti-building" aria-hidden="true" style="font-size:13px;vertical-align:-2px;margin-right:4px"></i>リソース使用 <span style="font-size:10px;font-weight:400">（任意・複数選択可）</span></div>
+      <div class="mfield" style="margin-bottom:8px">
+        <label>応接室</label>
+        <select id="evRoom" onchange="checkConflict()">
+          <option value="">使用しない</option>
+          <option value="ROOM1">ROOM1</option>
+          <option value="ROOM2">ROOM2</option>
+        </select>
+      </div>
+      <div class="mfield" style="margin-bottom:8px">
+        <label>社用車</label>
+        <select id="evCar" onchange="checkConflict()">
+          <option value="">使用しない</option>
+        </select>
+      </div>
+      <div class="mfield" style="margin-bottom:8px">
+        <label>印鑑</label>
+        <div style="position:relative" id="hankoWrap">
+          <div id="hankoDisplay" onclick="toggleHankoDropdown()" style="width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface);cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:space-between">
+            <span id="hankoLabel" style="color:var(--text3)">使用しない</span>
+            <i class="ti ti-chevron-down" style="font-size:13px;color:var(--text3)" aria-hidden="true"></i>
+          </div>
+          <div id="hankoDropdown" class="hidden" style="position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:300;background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-sm);box-shadow:var(--shadow-md)">
+            <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VI実印" onchange="updateHankoLabel()"> VI 実印</label>
+            <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VI銀行印" onchange="updateHankoLabel()"> VI 銀行印</label>
+            <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VI認印" onchange="updateHankoLabel()"> VI 認印</label>
+            <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VM実印" onchange="updateHankoLabel()"> VM 実印</label>
+            <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VM銀行印" onchange="updateHankoLabel()"> VM 銀行印</label>
+            <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px"><input type="checkbox" class="hanko-cb" value="VM認印" onchange="updateHankoLabel()"> VM 認印</label>
+          </div>
+        </div>
+      </div>
+      <div class="warn-box hidden" id="conflictWarn" style="margin-top:6px;margin-bottom:0">
+        <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+        <span id="conflictMsg"></span>
+      </div>
+
+
+
+
+
+    <div class="mfield">
+      <label>繰り返し</label>
+      <select id="evRepeat" onchange="onRepeatChange()">
+        <option value="none">繰り返しなし</option>
+        <option value="weekly">毎週（曜日を指定）</option>
+        <option value="monthly">毎月（日付を指定）</option>
+      </select>
+    </div>
+    <div class="mfield hidden" id="repeatWeeklyWrap">
+      <label>繰り返す曜日</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:3px;font-size:12px"><input type="checkbox" value="0" class="repeat-dow"> 日</label>
+        <label style="display:flex;align-items:center;gap:3px;font-size:12px"><input type="checkbox" value="1" class="repeat-dow"> 月</label>
+        <label style="display:flex;align-items:center;gap:3px;font-size:12px"><input type="checkbox" value="2" class="repeat-dow"> 火</label>
+        <label style="display:flex;align-items:center;gap:3px;font-size:12px"><input type="checkbox" value="3" class="repeat-dow"> 水</label>
+        <label style="display:flex;align-items:center;gap:3px;font-size:12px"><input type="checkbox" value="4" class="repeat-dow"> 木</label>
+        <label style="display:flex;align-items:center;gap:3px;font-size:12px"><input type="checkbox" value="5" class="repeat-dow"> 金</label>
+        <label style="display:flex;align-items:center;gap:3px;font-size:12px"><input type="checkbox" value="6" class="repeat-dow"> 土</label>
+      </div>
+    </div>
+    <div class="mfield hidden" id="repeatMonthlyWrap">
+      <label>繰り返す日（毎月）</label>
+      <select id="repeatMonthDay">
+        <option value="1">1日</option><option value="2">2日</option><option value="3">3日</option>
+        <option value="4">4日</option><option value="5">5日</option><option value="6">6日</option>
+        <option value="7">7日</option><option value="8">8日</option><option value="9">9日</option>
+        <option value="10">10日</option><option value="11">11日</option><option value="12">12日</option>
+        <option value="13">13日</option><option value="14">14日</option><option value="15">15日</option>
+        <option value="16">16日</option><option value="17">17日</option><option value="18">18日</option>
+        <option value="19">19日</option><option value="20">20日</option><option value="21">21日</option>
+        <option value="22">22日</option><option value="23">23日</option><option value="24">24日</option>
+        <option value="25">25日</option><option value="26">26日</option><option value="27">27日</option>
+        <option value="28">28日</option><option value="29">29日</option><option value="30">30日</option>
+        <option value="31">31日</option>
+      </select>
+    </div>
+    <div class="mfield hidden" id="repeatEndWrap">
+      <label>繰り返しの終了日</label>
+      <input type="date" id="evRepeatEnd">
+    </div>
+    <div class="mfield">
+      <label>投稿先カレンダー</label>
+      <select id="evCalType">
+        <option value="personal">📅 自分の個人カレンダー</option>
+      </select>
+    </div>
+    <div class="mfield">
+      <label>参加者 <span style="font-size:10px;color:var(--text3)">（任意・複数選択可）</span></label>
+      <div id="attendeeList" style="display:flex;flex-wrap:wrap;gap:5px;min-height:32px;padding:6px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface);cursor:pointer" onclick="toggleAttendeePanel()"></div>
+      <div id="attendeePanel" class="hidden" style="border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface);max-height:180px;overflow-y:auto;margin-top:4px"></div>
+    </div>
+    <div class="mfield">
+      <label>メモ・備考</label>
+      <textarea id="evNote" placeholder="詳細など（任意）"></textarea>
+    </div>
+
+    <div class="toggle-row">
+      <span><i class="ti ti-world" style="color:var(--accent)"></i> 全体公開</span>
+      <label class="sw"><input type="checkbox" id="evPublic" checked><span class="sw-track"></span></label>
+    </div>
+
+    <div id="formError" style="display:none;background:var(--danger-light);color:var(--danger);border:1px solid #FCA5A5;border-radius:var(--radius-sm);padding:8px 10px;font-size:12px;margin-bottom:8px"></div>
+    <div class="modal-footer">
+      <button class="btn-danger-ghost hidden" id="evDeleteBtn" onclick="deleteEvent()"><i class="ti ti-trash"></i> 削除</button>
+      <button class="btn-ghost" onclick="closeEvModal()">キャンセル</button>
+      <button class="btn-save" onclick="saveEvent()"><i class="ti ti-check"></i> 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 予定詳細モーダル -->
+<div class="modal-bg hidden" id="detailModal">
+  <div class="modal">
+    <div class="modal-title"><i class="ti ti-calendar-event"></i> 予定の詳細</div>
+    <div id="detailContent"></div>
+    <div class="modal-footer">
+      <button class="btn-ghost hidden" id="detailEditBtn" onclick="editFromDetail()"><i class="ti ti-edit"></i> 編集</button>
+      <button class="btn-ghost" onclick="closeDetailModal()">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 通知設定モーダル -->
+<div class="modal-bg hidden" id="settingsModal">
+  <div class="modal">
+    <div class="modal-title"><i class="ti ti-bell"></i> 通知設定</div>
+    <div class="settings-section">
+      <h4>リマインド通知</h4>
+      <div class="toggle-row">
+        <span><i class="ti ti-bell" style="color:var(--accent)"></i> 通知を有効にする</span>
+        <label class="sw"><input type="checkbox" id="notifyEnabled" onchange="onNotifyToggle()"><span class="sw-track"></span></label>
+      </div>
+      <div id="notifyOptions">
+        <p style="font-size:12px;color:var(--text2);margin-bottom:8px">予定の何分前に通知しますか？（複数選択可）</p>
+        <div class="notify-options">
+          <button class="notify-opt" data-min="5" onclick="toggleNotifyMin(this)">5分前</button>
+          <button class="notify-opt active" data-min="10" onclick="toggleNotifyMin(this)">10分前</button>
+          <button class="notify-opt active" data-min="15" onclick="toggleNotifyMin(this)">15分前</button>
+          <button class="notify-opt" data-min="30" onclick="toggleNotifyMin(this)">30分前</button>
+          <button class="notify-opt" data-min="60" onclick="toggleNotifyMin(this)">1時間前</button>
+          <button class="notify-opt" data-min="1440" onclick="toggleNotifyMin(this)">前日</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeSettings()">キャンセル</button>
+      <button class="btn-save" onclick="saveSettings()"><i class="ti ti-check"></i> 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 管理者パネルモーダル -->
+<div class="modal-bg hidden" id="adminModal">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-title"><i class="ti ti-users"></i> ユーザー管理</div>
+    <div class="admin-panel">
+      <h4>登録ユーザー一覧</h4>
+      <div class="user-list" id="adminUserList"></div>
+
+      <div class="add-user-form">
+        <h5><i class="ti ti-user-plus"></i> 新しいユーザーを追加</h5>
+        <div class="form-row">
+          <input type="text" id="newName" placeholder="氏名（例: 山田 太郎）">
+          <select id="newDept">
+            <option value="">部署を選択</option>
+            <option>営業部</option>
+            <option>経理部</option>
+            <option>営業事務部</option>
+            <option>管理部</option>
+            <option>経営戦略部</option>
+            <option>その他</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <input type="email" id="newEmail" placeholder="メールアドレス">
+          <input type="password" id="newPass" placeholder="初期パスワード">
+        </div>
+        <div style="margin-bottom:8px">
+          <label style="font-size:11px;color:var(--text2);font-weight:500;display:block;margin-bottom:4px">アバターの色</label>
+          <div class="color-pick" id="colorPick"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+          <label style="font-size:12px;display:flex;align-items:center;gap:6px">
+            <input type="checkbox" id="newIsAdmin"> 管理者権限を付与
+          </label>
+        </div>
+        <button class="btn-save" style="width:100%" onclick="addUser()"><i class="ti ti-user-plus"></i> ユーザーを追加</button>
+        <div style="font-size:11px;color:var(--text2);margin-top:6px">※ 追加後、ユーザーに初期パスワードを伝えてください。本人がログイン後にパスワードを変更できます。</div>
+      </div>
+    </div>
+    <div class="add-user-form" style="margin-top:16px">
+      <h5><i class="ti ti-car"></i> 社用車の管理</h5>
+      <div id="carAdminList" style="margin-bottom:8px"></div>
+      <div style="display:flex;gap:6px;margin-bottom:6px">
+        <input type="text" id="newCarName" placeholder="車名（例: プリウス）" style="flex:1;padding:6px 8px;font-size:12px;border:1px solid var(--border2);border-radius:var(--radius-sm)">
+        <button class="btn-save" style="padding:6px 12px;font-size:12px" onclick="addCar()"><i class="ti ti-plus"></i> 追加</button>
+      </div>
+      <div style="font-size:11px;color:var(--text2)">※ 変更はブラウザに保存されます</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeAdmin()">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── Supabase初期化 ───
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ─── 状態 ───
+let currentUser = null;
+let currentProfile = null;
+let allEvents = [];
+let allProfiles = [];
+let viewMode = 'all';
+let curDate = new Date();
+let editingEventId = null;
+let detailEventId = null;
+let activeRoom = 'ROOM1';
+let notifyMinutes = [10, 15];
+let notifyEnabled = true;
+let notifyTimers = [];
+let selectedColor = '#378ADD';
+
+const COLORS = ['#2563EB','#16A34A','#D97706','#DC2626','#7C3AED','#DB2777','#0891B2','#059669','#EA580C','#6366F1'];
+const CAT = {
+  deal:    { label:'商談',       cls:'cat-deal',    dot:'#2563EB' },
+  mtg:     { label:'打ち合わせ', cls:'cat-mtg',     dot:'#7C3AED' },
+  inner:   { label:'社内会議',   cls:'cat-inner',   dot:'#059669' },
+  event:   { label:'イベント',   cls:'cat-event',   dot:'#D97706' },
+  vacation:{ label:'有給消化',   cls:'cat-vacation',dot:'#EC4899' },
+  room:    { label:'応接室',     cls:'cat-room',    dot:'#EA580C' },
+  car:     { label:'社用車',     cls:'cat-car',     dot:'#059669' },
+  hanko:   { label:'印鑑',       cls:'cat-hanko',   dot:'#BE123C' },
+};
+
+// 社用車はメモリで管理
+function loadCars() { return null; }
+function saveCars(cars) {
+  // メモリのみ
+}
+
+let CAR_LIST = loadCars() || [
+  { id:'CAR1', label:'CAR1' },
+  { id:'CAR2', label:'CAR2' },
+  { id:'CAR3', label:'CAR3' },
+  { id:'CAR4', label:'CAR4' },
+  { id:'CAR5', label:'CAR5' },
+  { id:'CAR6', label:'CAR6' },
+];
+
+const ROOMS = [
+  { id:'ROOM1', label:'ROOM1', type:'room', icon:'ti-door' },
+  { id:'ROOM2', label:'ROOM2', type:'room', icon:'ti-door' },
+];
+
+const HANKOS = [
+  { id:'VI実印',   label:'VI 実印',   type:'hanko' },
+  { id:'VI銀行印', label:'VI 銀行印', type:'hanko' },
+  { id:'VI認印',   label:'VI 認印',   type:'hanko' },
+  { id:'VM実印',   label:'VM 実印',   type:'hanko' },
+  { id:'VM銀行印', label:'VM 銀行印', type:'hanko' },
+  { id:'VM認印',   label:'VM 認印',   type:'hanko' },
+];
+
+function getResources() {
+  return [
+    ...ROOMS,
+    ...CAR_LIST.map(c => ({ id:c.id, label:c.label, type:'car', icon:'ti-car' })),
+    ...HANKOS.map(h => ({ ...h, icon:'ti-pencil' })),
+  ];
+}
+
+// ─── Toast ───
+function showFormError(msg) {
+  const el = document.getElementById('formError');
+  if (el) { el.textContent = msg; el.style.display = 'block'; setTimeout(() => { el.style.display = 'none'; }, 4000); }
+  toast(msg, 'error');
+}
+
+function toast(msg, type='') {
+  const wrap = document.getElementById('toast-wrap');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// ─── 初期化 ───
+
+// ─── 表示モード ───
+let calView = 'month'; // 'month' | 'week' | '3day' | 'day'
+
+function setCalView(v) {
+  calView = v;
+  ['month','week','3day','day'].forEach(function(t) {
+    var el = document.getElementById('tab' + (t==='month'?'Month':t==='week'?'Week':t==='3day'?'3day':'Day'));
+    if (el) el.classList.toggle('active', t === v);
+  });
+  renderCal();
+}
+
+// ─── 部署カレンダー用: 投稿先リスト生成 ───
+function buildCalTypeOptions() {
+  var sel = document.getElementById('evCalType');
+  if (!sel) return;
+  var html = '<option value="personal">📅 自分の個人カレンダー</option>';
+  if (currentProfile) {
+    DEPTS.forEach(function(dept) {
+      if (dept === currentProfile.dept) {
+        html += '<option value="dept_' + dept + '">🏢 ' + dept + 'カレンダー</option>';
+      }
+    });
+  }
+  sel.innerHTML = html;
+}
+
+// ─── 参加者パネル ───
+var selectedAttendees = []; // [{id, name, color}]
+
+function toggleAttendeePanel() {
+  var panel = document.getElementById('attendeePanel');
+  if (!panel) return;
+  if (panel.classList.contains('hidden')) {
+    panel.classList.remove('hidden');
+    renderAttendeePanel();
+  } else {
+    panel.classList.add('hidden');
+  }
+}
+
+function renderAttendeePanel() {
+  var panel = document.getElementById('attendeePanel');
+  if (!panel) return;
+  var selectedIds = selectedAttendees.map(function(a){ return a.id; });
+  var rows = allProfiles.filter(function(p){ return p.id !== currentUser.id; });
+  var html = '';
+  rows.forEach(function(p) {
+    var isChecked = selectedIds.includes(p.id);
+    html += '<div class="attendee-row" data-id="' + p.id + '" data-name="' + p.name + '" data-color="' + p.color + '" onclick="toggleAttendeeById(this)">';
+    html += '<input type="checkbox"' + (isChecked ? ' checked' : '') + ' onclick="event.stopPropagation()">';
+    html += '<div class="avatar" style="width:22px;height:22px;font-size:10px;background:' + p.color + '33;color:' + p.color + '">' + p.name.slice(0,1) + '</div>';
+    html += '<span>' + p.name + '</span>';
+    html += '<span style="font-size:11px;color:var(--text3);margin-left:auto">' + p.dept + '</span>';
+    html += '</div>';
+  });
+  panel.innerHTML = html;
+}
+
+function toggleAttendeeById(el) {
+  var id = el.dataset.id, name = el.dataset.name, color = el.dataset.color;
+  toggleAttendee(id, name, color);
+}
+
+function toggleAttendee(id, name, color) {
+  var idx = selectedAttendees.findIndex(function(a){ return a.id === id; });
+  if (idx >= 0) {
+    selectedAttendees.splice(idx, 1);
+  } else {
+    selectedAttendees.push({ id: id, name: name, color: color });
+  }
+  renderAttendeeChips();
+  renderAttendeePanel();
+}
+
+function renderAttendeeChips() {
+  var list = document.getElementById('attendeeList');
+  if (!list) return;
+  if (selectedAttendees.length === 0) {
+    list.innerHTML = '<span style="font-size:12px;color:var(--text3)">クリックして参加者を追加...</span>';
+    return;
+  }
+  var html = '';
+  selectedAttendees.forEach(function(a) {
+    html += '<span class="attendee-chip" style="background:' + a.color + '22;color:' + a.color + '">';
+    html += a.name;
+    html += '<button onclick="event.stopPropagation();removeAttendee(\'' + a.id + '\')">×</button>';
+    html += '</span>';
+  });
+  list.innerHTML = html;
+}
+
+function removeAttendee(id) {
+  selectedAttendees = selectedAttendees.filter(function(a){ return a.id !== id; });
+  renderAttendeeChips();
+}
+
+// ─── 表示フィルタ（部署カレンダー対応）───
+
+// ─── タイムラインビュー（週・3日・日）───
+function renderTimelineView() {
+  var days = calView === 'week' ? 7 : calView === '3day' ? 3 : 1;
+  var startDate = new Date(curDate);
+  if (calView === 'week') {
+    startDate.setDate(curDate.getDate() - curDate.getDay()); // 週の日曜日から
+  }
+
+  // 日付リスト生成
+  var dateList = [];
+  for (var i = 0; i < days; i++) {
+    var d = new Date(startDate);
+    d.setDate(startDate.getDate() + i);
+    dateList.push(d);
+  }
+
+  // タイトル更新
+  var s = dateList[0], e = dateList[dateList.length-1];
+  document.getElementById('calTitle').textContent =
+    (s.getMonth()+1) + '/' + s.getDate() + '〜' + (e.getMonth()+1) + '/' + e.getDate();
+
+  var evs = getVisibleEvents();
+  var hours = [];
+  for (var h = 0; h <= 23; h++) hours.push(h);
+  var DOW = ['日','月','火','水','木','金','土'];
+  var today = new Date();
+
+  // グリッドHTML生成
+  var html = '<div style="display:flex;overflow-x:auto">';
+  // 時間列
+  html += '<div style="width:44px;flex-shrink:0;padding-top:32px">';
+  hours.forEach(function(h) {
+    html += '<div style="height:48px;font-size:10px;color:var(--text3);text-align:right;padding-right:6px;padding-top:2px;border-top:1px solid var(--border)">' + h + ':00</div>';
+  });
+  html += '</div>';
+
+  // 日付列
+  dateList.forEach(function(dt) {
+    var ds = fmtDate(dt);
+    var isToday = dt.toDateString() === today.toDateString();
+    var dayEvs = evs.filter(function(ev){ return ev.date === ds; });
+    var dow = DOW[dt.getDay()];
+    var dowColor = dt.getDay()===0 ? '#EF4444' : dt.getDay()===6 ? '#2563EB' : 'var(--text2)';
+
+    html += '<div style="flex:1;min-width:80px;border-left:1px solid var(--border)">';
+    html += '<div style="height:32px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:' + (isToday?'700':'500') + ';color:' + dowColor + ';background:' + (isToday?'var(--accent-light)':'var(--surface)') + ';border-bottom:1px solid var(--border);position:sticky;top:0;z-index:2">';
+    html += dow + ' ' + dt.getDate() + '</div>';
+
+    // 時間スロット
+    hours.forEach(function(h) {
+      var slotEvs = dayEvs.filter(function(ev){
+        var sh = parseInt(ev.start_time.slice(0,2));
+        return sh === h;
+      });
+      html += '<div class="time-slot" style="height:48px;position:relative;cursor:pointer" data-date="' + ds + '" onclick="openAddModalFromSlot(this)">';
+      slotEvs.forEach(function(ev) {
+        var cc = CAT[ev.category] || CAT.deal;
+        var sm = parseInt(ev.start_time.slice(3,5));
+        var top = (sm / 60) * 48;
+        var sh = parseInt(ev.start_time.slice(0,2));
+        var eh = parseInt(ev.end_time.slice(0,2));
+        var em = parseInt(ev.end_time.slice(3,5));
+        var dur = Math.max(((eh*60+em) - (sh*60+sm)) / 60 * 48, 20);
+        html += '<div class="week-event ' + cc.cls + '" style="position:absolute;top:' + top + 'px;left:2px;right:2px;height:' + dur + 'px;z-index:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;border-radius:3px;padding:2px 4px;font-size:10px" data-evid="' + ev.id + '" onclick="showDetailById(this)" draggable="true" ondragstart="onDragStartEl(event,this)">' +
+          ev.start_time.slice(0,5) + ' ' + ev.title + '</div>';
+      });
+      html += '</div>';
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+
+  var grid = document.getElementById('calGrid');
+  grid.innerHTML = html;
+  grid.style.display = 'block';
+
+  // ドロップゾーン設定
+  document.querySelectorAll('.time-slot').forEach(function(slot) {
+    slot.addEventListener('dragover', function(e){ e.preventDefault(); slot.style.background='var(--accent-light)'; });
+    slot.addEventListener('dragleave', function(){ slot.style.background=''; });
+    slot.addEventListener('drop', function(e){ e.preventDefault(); slot.style.background=''; onDropSlot(e, slot); });
+  });
+}
+
+// ─── ④ ドラッグ＆ドロップ ───
+function openAddModalFromSlot(el) { openAddModal(el.dataset.date); }
+function showDetailById(el) { showDetail(el.dataset.evid); }
+function onDragStartEl(e, el) { onDragStart(e, el.dataset.evid); }
+var dragEvId = null;
+function onDragStart(e, evId) {
+  dragEvId = evId;
+  e.dataTransfer.effectAllowed = 'move';
+}
+
+async function onDropSlot(e, slot) {
+  if (!dragEvId) return;
+  // スロットの日付と時間を取得
+  var col = slot.closest('[data-date]');
+  // date情報はslotのonclick属性から取得
+  var newDate = slot.dataset.date;
+  if (!newDate) return;
+
+  // 時間はスロットのインデックスから計算
+  var slots = Array.from(slot.parentElement.querySelectorAll('.time-slot'));
+  var slotIdx = slots.indexOf(slot);
+  var newHour = slotIdx;
+  var newStart = String(newHour).padStart(2,'0') + ':00';
+
+  var ev = allEvents.find(function(ev){ return ev.id === dragEvId; });
+  if (!ev || ev.user_id !== currentUser.id) { toast('自分の予定のみ移動できます', 'warn'); return; }
+
+  var sh = parseInt(ev.start_time.slice(0,2)), sm = parseInt(ev.start_time.slice(3,5));
+  var eh = parseInt(ev.end_time.slice(0,2)), em = parseInt(ev.end_time.slice(3,5));
+  var durMin = (eh*60+em) - (sh*60+sm);
+  var newEndMin = newHour*60 + durMin;
+  var newEnd = String(Math.floor(newEndMin/60)).padStart(2,'0') + ':' + String(newEndMin%60).padStart(2,'0');
+
+  var { error } = await sb.from('events').update({ date: newDate, start_time: newStart, end_time: newEnd }).eq('id', dragEvId);
+  if (error) { toast('移動に失敗しました', 'error'); return; }
+  toast('予定を移動しました', 'success');
+  dragEvId = null;
+  await loadAll();
+}
+
+// ─── ④ スマホ長押し移動 ───
+var longPressTimer = null;
+var longPressEvId = null;
+var longPressMoveMode = false;
+
+function setupLongPress(el, evId) {
+  el.addEventListener('touchstart', function(e) {
+    longPressTimer = setTimeout(function() {
+      longPressEvId = evId;
+      longPressMoveMode = true;
+      el.style.opacity = '0.5';
+      toast('移動先をタップしてください', '');
+    }, 600);
+  });
+  el.addEventListener('touchend', function() {
+    clearTimeout(longPressTimer);
+    if (!longPressMoveMode) return;
+    el.style.opacity = '1';
+  });
+}
+
+async function init() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    await loadUserProfile(session.user);
+  } else {
+    hide('loader'); show('loginScreen');
+  }
+
+  sb.auth.onAuthStateChange(async (event, session) => {
+    if (event === 'SIGNED_IN' && session) {
+      await loadUserProfile(session.user);
+    } else if (event === 'SIGNED_OUT') {
+      hide('mainScreen'); show('loginScreen');
+    }
+  });
+}
+
+async function loadUserProfile(user) {
+  currentUser = user;
+  const { data, error } = await sb.from('profiles').select('*').eq('id', user.id).single();
+  if (error || !data) {
+    toast('プロフィールの読み込みに失敗しました', 'error');
+    hide('loader'); show('loginScreen'); return;
+  }
+  currentProfile = data;
+
+  // ヘッダー設定
+  const av = document.getElementById('headerAvatar');
+  const initials = data.name.slice(0, 1);
+  av.textContent = initials;
+  av.style.background = data.color + '33';
+  av.style.color = data.color;
+  document.getElementById('headerName').textContent = data.name;
+  if (data.is_admin) show('adminBtn');
+
+  // 通知設定読み込み
+  notifyEnabled = data.notify_enabled;
+  notifyMinutes = data.notify_minutes ? (Array.isArray(data.notify_minutes) ? data.notify_minutes : [data.notify_minutes]) : [15];
+
+  hide('loader'); hide('loginScreen'); show('mainScreen');
+  await loadAll();
+  buildCalTypeOptions();
+  startNotifyChecker();
+}
+
+// ─── ログイン ───
+async function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  const errEl = document.getElementById('loginErr');
+  const btn = document.getElementById('loginBtn');
+  errEl.textContent = '';
+  if (!email || !pass) { errEl.textContent = 'メールとパスワードを入力してください'; return; }
+  btn.disabled = true; btn.textContent = 'ログイン中...';
+  const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+  btn.disabled = false; btn.textContent = 'ログイン';
+  if (error) errEl.textContent = 'メールアドレスまたはパスワードが違います';
+}
+document.getElementById('loginPass')?.addEventListener('keydown', e => { if (e.key==='Enter') doLogin(); });
+
+async function doLogout() {
+  await sb.auth.signOut();
+  clearNotifyTimers();
+  hide('mainScreen'); show('loginScreen');
+}
+
+// ─── データ読み込み ───
+async function loadAll() {
+  await Promise.all([loadProfiles(), loadEvents()]);
+  renderFilterBar();
+  renderCal();
+  initResourcePanel();
+}
+
+async function loadProfiles() {
+  const { data } = await sb.from('profiles').select('*');
+  allProfiles = data || [];
+}
+
+async function loadEvents() {
+  const { data } = await sb.from('events').select('*').order('date').order('start_time');
+  allEvents = data || [];
+}
+
+function getProfile(userId) {
+  return allProfiles.find(p => p.id === userId) || { name:'不明', dept:'', color:'#888', is_admin:false };
+}
+
+// ─── 表示フィルタ ───
+function getVisibleEvents() {
+  var cat = document.getElementById('catFilter').value;
+  return allEvents.filter(function(e) {
+    var owner = getProfile(e.user_id);
+    var calType = e.calendar_type || 'personal';
+    var attendees = e.attendee_ids || [];
+
+    if (viewMode === 'mine') {
+      // 自分が作った or 参加者として招待された個人予定
+      var isMine = e.user_id === currentUser.id && calType === 'personal';
+      var isInvited = attendees.includes(currentUser.id);
+      if (!isMine && !isInvited) return false;
+    } else if (viewMode === 'all') {
+      // 全員: 公開の個人予定 + 全部署カレンダー
+      if (calType === 'personal') {
+        if (e.user_id !== currentUser.id && !e.is_public) return false;
+      }
+      // dept_XXX は常に表示（全員向け）
+    } else {
+      // 部署ビュー: その部署のカレンダー予定のみ
+      var targetDept = 'dept_' + viewMode;
+      if (calType !== targetDept) return false;
+    }
+    if (cat && e.category !== cat) return false;
+    return true;
+  });
+}
+
+const DEPT_COLORS = {
+  '営業部':   '#2563EB',
+  '経理部':   '#7C3AED',
+  '営業事務部':'#0891B2',
+  '管理部':   '#059669',
+  '経営戦略部':'#D97706',
+  'その他':   '#6B7280',
+};
+
+const DEPTS = ['営業部','経理部','営業事務部','管理部','経営戦略部','その他'];
+
+function renderFilterBar() {
+  const bar = document.getElementById('viewFilterBar');
+  if (!bar) return;
+  const allActive = viewMode === 'all' ? ' active' : '';
+  const mineActive = viewMode === 'mine' ? ' active' : '';
+  let html = '<div class="tog-group">';
+  html += '<button class="tog' + allActive + '" onclick="setView(&quot;all&quot;)">全員</button>';
+  html += '<button class="tog' + mineActive + '" onclick="setView(&quot;mine&quot;)">自分</button>';
+  html += '</div>';
+  html += '<span class="filter-label" style="margin-left:4px">部署</span>';
+  DEPTS.forEach(function(dept) {
+    const col = DEPT_COLORS[dept] || '#888';
+    const isActive = viewMode === dept;
+    const activeClass = isActive ? ' active' : '';
+    const activeStyle = isActive ? 'background:' + col + ';color:#fff;border-color:transparent;' : '';
+    html += '<button class="dept-tog' + activeClass + '" style="' + activeStyle + '" onclick="setView(this.dataset.dept)" data-dept="' + dept + '">' + dept + '</button>';
+  });
+  bar.innerHTML = html;
+}
+
+function setView(v) {
+  viewMode = v;
+  renderFilterBar();
+  renderCal();
+}
+
+// ─── カレンダー描画 ───
+function moveMonth(d) { curDate.setDate(1); curDate.setMonth(curDate.getMonth() + d); renderCal(); renderRoom(); }
+function goToday() { curDate = new Date(); renderCal(); renderRoom(); }
+
+function renderCal() {
+  if (calView !== 'month') { renderTimelineView(); return; }
+  const y = curDate.getFullYear(), m = curDate.getMonth();
+  document.getElementById('calTitle').textContent = `${y}年 ${m+1}月`;
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+  ['日','月','火','水','木','金','土'].forEach(d => {
+    const el = document.createElement('div'); el.className = 'cal-dow'; el.textContent = d; grid.appendChild(el);
+  });
+
+  const first = new Date(y, m, 1);
+  const last = new Date(y, m+1, 0);
+  const today = new Date();
+  const evs = getVisibleEvents();
+
+  for (let i = 0; i < first.getDay(); i++) {
+    grid.appendChild(makeDayCell(new Date(y, m, 1 - first.getDay() + i), evs, true));
+  }
+  for (let d = 1; d <= last.getDate(); d++) {
+    const dt = new Date(y, m, d);
+    grid.appendChild(makeDayCell(dt, evs, false, dt.toDateString() === today.toDateString()));
+  }
+  const remain = (7 - ((first.getDay() + last.getDate()) % 7)) % 7;
+  for (let i = 1; i <= remain; i++) grid.appendChild(makeDayCell(new Date(y, m+1, i), evs, true));
+  grid.style.display = 'grid';
+}
+
+function makeDayCell(dt, evs, other, isToday) {
+  const cell = document.createElement('div');
+  cell.className = 'cal-day' + (other ? ' other-month' : '') + (isToday ? ' today' : '');
+  const ds = fmtDate(dt);
+  const dayEvs = evs.filter(e => e.date === ds);
+  if (dayEvs.length) cell.classList.add('has-events');
+
+  const numEl = document.createElement('div'); numEl.className = 'day-num';
+  if (isToday) { const inner = document.createElement('div'); inner.className = 'day-num'; inner.textContent = dt.getDate(); numEl.appendChild(inner); numEl.className = 'day-num'; numEl.textContent = ''; const span = document.createElement('span'); span.style.cssText='width:20px;height:20px;background:var(--accent);color:#fff;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px'; span.textContent = dt.getDate(); numEl.appendChild(span); }
+  else numEl.textContent = dt.getDate();
+  cell.appendChild(numEl);
+  cell.onclick = () => openAddModal(ds);
+
+  dayEvs.slice(0, 3).forEach(e => {
+    const pill = document.createElement('div');
+    pill.className = `event-pill ${CAT[e.category]?.cls || 'cat-meet'}`;
+    if (!e.is_public) pill.innerHTML = `<i class="ti ti-lock" style="font-size:9px;flex-shrink:0"></i>`;
+    const txt = document.createElement('span'); txt.textContent = (e.room ? `[${e.room}] ` : '') + e.title;
+    pill.appendChild(txt);
+    pill.onclick = ev => { ev.stopPropagation(); showDetail(e.id); };
+    cell.appendChild(pill);
+  });
+  if (dayEvs.length > 3) {
+    const more = document.createElement('div'); more.className = 'more-pills';
+    more.textContent = `+${dayEvs.length - 3}件`; cell.appendChild(more);
+  }
+  return cell;
+}
+
+function fmtDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// ─── 応接室 ───
+let resourceDate = new Date();
+
+function initResourcePanel() {
+  renderResourceTabs();
+  renderResourceDate();
+  renderRoom();
+}
+
+function renderResourceTabs() {
+  var tabs = document.getElementById('resourceTabs');
+  if (!tabs) return;
+  var groups = [
+    { label:'応接室', items: ROOMS },
+    { label:'社用車', items: CAR_LIST.map(function(c){ return { id:c.id, label:c.label, type:'car' }; }) },
+    { label:'印鑑',   items: HANKOS },
+  ];
+  var html = '';
+  groups.forEach(function(g) {
+    html += '<div style="display:flex;align-items:center;padding:0 8px;border-right:1px solid var(--border)">';
+    html += '<span style="font-size:10px;color:var(--text3);white-space:nowrap;margin-right:4px">' + g.label + '</span>';
+    g.items.forEach(function(r) {
+      var isActive = r.id === activeRoom;
+      html += '<button class="room-tab' + (isActive ? ' active' : '') + '" data-rid="' + r.id + '" onclick="switchRoomById(this)">' + r.label + '</button>';
+    });
+    html += '</div>';
+  });
+  tabs.innerHTML = html;
+}
+
+function renderResourceDate() {
+  const el = document.getElementById('resourceDateLabel');
+  if (el) el.textContent = (resourceDate.getMonth()+1) + '月' + resourceDate.getDate() + '日';
+}
+
+function moveResourceDate(d) {
+  resourceDate.setDate(resourceDate.getDate() + d);
+  renderResourceDate();
+  renderRoom();
+}
+
+function goResourceToday() {
+  resourceDate = new Date();
+  renderResourceDate();
+  renderRoom();
+}
+
+function openResModalByBtn(el) { openResourceModal(el.dataset.rid, el.dataset.cat); }
+function openResourceModal(resourceId, cat) {
+  openAddModal(fmtDate(resourceDate));
+  document.getElementById('evCat').value = cat;
+  onCatChange();
+  setTimeout(() => {
+    if (cat === 'hanko') {
+      const cb = document.querySelector('.hanko-cb[value="' + resourceId + '"]');
+      if (cb) cb.checked = true;
+      checkHankoConflict();
+    } else if (cat === 'room') {
+      const s = document.getElementById('evRoom'); if(s) s.value = resourceId;
+      checkConflict();
+    } else if (cat === 'car') {
+      const s = document.getElementById('evCar'); if(s) s.value = resourceId;
+      checkConflict();
+    }
+  }, 80);
+}
+
+function switchRoomById(el) { switchRoom(el.dataset.rid); }
+function switchRoom(r) {
+  activeRoom = r;
+  renderResourceTabs();
+  renderRoom();
+}
+
+function renderRoom() {
+  var ds = fmtDate(resourceDate);
+  var resEvs = allEvents
+    .filter(function(e){ return ['room','car','hanko'].includes(e.category) && e.room === activeRoom && e.date === ds; })
+    .sort(function(a,b){ return a.start_time.localeCompare(b.start_time); });
+  var list = document.getElementById('roomList');
+  var res = getResources().find(function(r){ return r.id === activeRoom; });
+  var cat = res ? (res.type === 'room' ? 'room' : res.type === 'car' ? 'car' : 'hanko') : 'room';
+  var html = '';
+  if (!resEvs.length) {
+    html = '<div class="room-empty" style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px">' +
+      '<span>この日の予約はありません</span>' +
+      '<button class="hdr-btn accent" style="font-size:11px;height:28px" data-rid="' + activeRoom + '" data-cat="' + cat + '" onclick="openResModalByBtn(this)"><i class="ti ti-plus"></i> 予約する</button></div>';
+  } else {
+    resEvs.forEach(function(e) {
+      var p = getProfile(e.user_id);
+      html += '<div class="room-row">' +
+        '<span class="room-dot" style="background:' + p.color + '"></span>' +
+        '<span class="room-time">' + e.start_time.slice(0,5) + '〜' + e.end_time.slice(0,5) + '</span>' +
+        '<span class="room-title">' + e.title + '</span>' +
+        '<span class="room-who">' + p.name + '</span>' +
+        '</div>';
+    });
+    html += '<div style="padding:6px 14px;border-top:1px solid var(--border)">' +
+      '<button class="hdr-btn accent" style="font-size:11px;height:28px;width:100%;justify-content:center" data-rid="' + activeRoom + '" data-cat="' + cat + '" onclick="openResModalByBtn(this)">' +
+      '<i class="ti ti-plus"></i> この日に予約を追加</button></div>';
+  }
+  list.innerHTML = html;
+}
+
+
+// ─── 予定追加/編集モーダル ───
+function openAddModal(date) {
+  // 他のモーダルを全部閉じる
+  ['adminModal','detailModal','settingsModal'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
+  });
+  editingEventId = null;
+  document.getElementById('evModalTitle').textContent = '予定を追加';
+  document.getElementById('evTitle').value = '';
+  document.getElementById('evDate').value = date || fmtDate(new Date());
+  document.getElementById('evDateEnd').value = '';
+  document.getElementById('evStart').value = '09:00';
+  document.getElementById('evEnd').value = '10:00';
+  document.getElementById('evCat').value = 'deal';
+  document.getElementById('evNote').value = '';
+  document.getElementById('evPublic').checked = true;
+  document.getElementById('evRepeat').value = 'none';
+  document.getElementById('evDeleteBtn').classList.add('hidden');
+  // リソースリセット
+  const evRoomEl = document.getElementById('evRoom'); if(evRoomEl) evRoomEl.value = '';
+  const evCarEl = document.getElementById('evCar');
+  if(evCarEl) {
+    evCarEl.innerHTML = '<option value="">使用しない</option>' +
+      CAR_LIST.map(function(c){ return '<option value="' + c.id + '">' + c.label + '</option>'; }).join('');
+  }
+  document.querySelectorAll('.hanko-cb').forEach(function(c){ c.checked = false; });
+  updateHankoLabel();
+  var hdd = document.getElementById('hankoDropdown'); if(hdd) hdd.classList.add('hidden');
+  // 終日リセット
+  var allDayEl = document.getElementById('evAllDay'); if(allDayEl) allDayEl.checked = false;
+  var sw = document.getElementById('startTimeWrap'); if(sw) sw.classList.remove('hidden');
+  var ew = document.getElementById('endTimeWrap'); if(ew) ew.classList.remove('hidden');
+  document.getElementById('evStart').value = '09:00';
+  document.getElementById('evEnd').value = '10:00';
+  // エラー・繰り返しUI非表示
+  var fe = document.getElementById('formError'); if(fe) fe.style.display='none';
+  var cw = document.getElementById('conflictWarn'); if(cw) cw.classList.add('hidden');
+  hide('repeatWeeklyWrap'); hide('repeatMonthlyWrap'); hide('repeatEndWrap');
+  show('evModal');
+}
+
+function closeEvModal() { hide('evModal'); }
+
+function onRepeatChange() {
+  const val = document.getElementById('evRepeat').value;
+  document.getElementById('repeatWeeklyWrap').classList.toggle('hidden', val !== 'weekly');
+  document.getElementById('repeatMonthlyWrap').classList.toggle('hidden', val !== 'monthly');
+  document.getElementById('repeatEndWrap').classList.toggle('hidden', val === 'none');
+  // Auto-set repeat day for monthly
+  if (val === 'monthly') {
+    const d = new Date(document.getElementById('evDate').value);
+    if (!isNaN(d)) document.getElementById('repeatMonthDay').value = d.getDate();
+  }
+  // Auto-check day of week for weekly
+  if (val === 'weekly') {
+    document.querySelectorAll('.repeat-dow').forEach(cb => cb.checked = false);
+    const d = new Date(document.getElementById('evDate').value);
+    if (!isNaN(d)) {
+      const dow = document.querySelector(`.repeat-dow[value="${d.getDay()}"]`);
+      if (dow) dow.checked = true;
+    }
+  }
+}
+
+function getRepeatDates(baseDate, repeat, endDate, monthDay, weekDays) {
+  const dates = [];
+  const end = new Date(endDate);
+  if (isNaN(end) || end < new Date(baseDate)) return [baseDate];
+  let cur = new Date(baseDate);
+  cur.setDate(cur.getDate() + 1); // start from next day
+  while (cur <= end) {
+    if (repeat === 'weekly') {
+      if (weekDays.includes(cur.getDay())) dates.push(fmtDate(cur));
+    } else if (repeat === 'monthly') {
+      if (cur.getDate() === monthDay) dates.push(fmtDate(cur));
+    }
+    cur.setDate(cur.getDate() + 1);
+  }
+  return dates;
+}
+
+function toggleAllDay() {
+  var isAllDay = document.getElementById('evAllDay').checked;
+  var sw = document.getElementById('startTimeWrap');
+  var ew = document.getElementById('endTimeWrap');
+  if (sw) sw.classList.toggle('hidden', isAllDay);
+  if (ew) ew.classList.toggle('hidden', isAllDay);
+  if (isAllDay) {
+    document.getElementById('evStart').value = '00:00';
+    document.getElementById('evEnd').value = '23:59';
+  }
+}
+
+function toggleHankoPanel() {
+  var panel = document.getElementById('hankoPanel');
+  if (panel) panel.classList.toggle('hidden');
+}
+
+function onHankoCbChange() {
+  updateHankoDisplay();
+  checkHankoConflict();
+}
+
+function updateHankoDisplay() {
+  var display = document.getElementById('hankoDisplay');
+  var placeholder = document.getElementById('hankoPlaceholder');
+  var checked = Array.from(document.querySelectorAll('.hanko-cb:checked'));
+  if (!display) return;
+  if (checked.length === 0) {
+    display.innerHTML = '<span id="hankoPlaceholder" style="font-size:13px;color:var(--text3)">使用しない</span>';
+  } else {
+    var html = '';
+    checked.forEach(function(cb) {
+      html += '<span style="background:var(--accent-light);color:var(--accent);padding:2px 8px;border-radius:10px;font-size:12px;font-weight:500">' + cb.value + '</span>';
+    });
+    display.innerHTML = html;
+  }
+}
+
+// クリック外でパネルを閉じる
+document.addEventListener('click', function(e) {
+  var panel = document.getElementById('hankoPanel');
+  var display = document.getElementById('hankoDisplay');
+  if (panel && display && !panel.contains(e.target) && !display.contains(e.target)) {
+    panel.classList.add('hidden');
+  }
+  var ap = document.getElementById('attendeePanel');
+  var al = document.getElementById('attendeeList');
+  if (ap && al && !ap.contains(e.target) && !al.contains(e.target)) {
+    ap.classList.add('hidden');
+  }
+});
+
+function toggleHankoDropdown() {
+  var dd = document.getElementById('hankoDropdown');
+  if (dd) dd.classList.toggle('hidden');
+}
+
+function getSelectedHankos() {
+  return Array.from(document.querySelectorAll('.hanko-cb:checked'))
+    .map(function(c){ return c.value; });
+}
+
+function updateHankoLabel() {
+  var checked = Array.from(document.querySelectorAll('.hanko-cb:checked'));
+  var label = document.getElementById('hankoLabel');
+  if (!label) return;
+  if (checked.length === 0) {
+    label.textContent = '使用しない';
+    label.style.color = 'var(--text3)';
+  } else {
+    label.textContent = checked.map(function(c){ return c.value; }).join('、');
+    label.style.color = 'var(--text)';
+  }
+  checkHankoConflict();
+}
+
+function onCatChange() {
+  // カテゴリ変更時は何もしない（リソースは常に表示）
+}
+
+function getSelectedRoom() {
+  const cat = document.getElementById('evCat').value;
+  if (cat === 'room') {
+    const sel = document.getElementById('evRoom');
+    return sel && sel.value ? sel.value : null;
+  }
+  if (cat === 'car') {
+    const sel = document.getElementById('evCar');
+    return sel && sel.value ? sel.value : null;
+  }
+  return null;
+}
+
+function checkConflict() {
+  if (!['room','car','hanko'].includes(document.getElementById('evCat').value)) { document.getElementById('conflictWarn').classList.add('hidden'); return; }
+  const date = document.getElementById('evDate').value;
+  const start = document.getElementById('evStart').value;
+  const end = document.getElementById('evEnd').value;
+  const room = document.getElementById('evRoom').value;
+  if (!date || !start || !end) return;
+  const conflicts = allEvents.filter(e =>
+    e.category === 'room' && e.room === room && e.date === date && e.id !== editingEventId &&
+    !(end <= e.start_time.slice(0,5) || start >= e.end_time.slice(0,5))
+  );
+  if (conflicts.length) {
+    const c = conflicts[0];
+    const p = getProfile(c.user_id);
+    document.getElementById('conflictMsg').textContent = `⚠ ${room}はこの時間帯に予約があります（${c.start_time.slice(0,5)}〜${c.end_time.slice(0,5)} ${p.name}「${c.title}」）`;
+    document.getElementById('conflictWarn').classList.remove('hidden');
+  } else document.getElementById('conflictWarn').classList.add('hidden');
+}
+
+
+function checkHankoConflict() {
+  var date = document.getElementById('evDate').value;
+  var start = document.getElementById('evStart').value;
+  var end = document.getElementById('evEnd').value;
+  var selected = getSelectedHankos();
+  var msgs = [];
+  selected.forEach(function(hid) {
+    var conflicts = allEvents.filter(function(e) {
+      return e.category === 'hanko' && e.room === hid && e.date === date && e.id !== editingEventId &&
+        !(end <= e.start_time.slice(0,5) || start >= e.end_time.slice(0,5));
+    });
+    if (conflicts.length) {
+      var c = conflicts[0]; var p = getProfile(c.user_id);
+      msgs.push(hid + 'は' + c.start_time.slice(0,5) + '〜' + c.end_time.slice(0,5) + ' ' + p.name + 'が使用中');
+    }
+  });
+  var warn = document.getElementById('conflictWarn');
+  if (!warn) return;
+  if (msgs.length) {
+    document.getElementById('conflictMsg').textContent = '⚠ ' + msgs.join(' / ');
+    warn.classList.remove('hidden');
+  } else {
+    warn.classList.add('hidden');
+  }
+}
+async function saveEvent() {
+  const title = document.getElementById('evTitle').value.trim();
+  if (!title) { showFormError('タイトルを入力してください'); return; }
+  const cat = document.getElementById('evCat').value;
+  const date = document.getElementById('evDate').value;
+  if (!date) { showFormError('日付を選択してください'); return; }
+  const start = document.getElementById('evStart').value;
+  const end = document.getElementById('evEnd').value;
+  var isAllDay = document.getElementById('evAllDay') && document.getElementById('evAllDay').checked;
+  if (!isAllDay && (!start || !end)) { showFormError('時間を入力してください'); return; }
+  // 日付範囲を展開
+  const dateEnd = document.getElementById('evDateEnd').value;
+  const dateList = [];
+  if (dateEnd && dateEnd > date) {
+    let cur = new Date(date);
+    const endD = new Date(dateEnd);
+    while (cur <= endD) {
+      dateList.push(cur.getFullYear() + '-' + String(cur.getMonth()+1).padStart(2,'0') + '-' + String(cur.getDate()).padStart(2,'0'));
+      cur.setDate(cur.getDate() + 1);
+    }
+  } else {
+    dateList.push(date);
+  }
+
+  // リソース取得
+  const selectedRoom = document.getElementById('evRoom').value || null;
+  const selectedCar = document.getElementById('evCar') ? document.getElementById('evCar').value || null : null;
+  const selectedHankos = Array.from(document.querySelectorAll('.hanko-cb:checked')).map(function(c){ return c.value; });
+  const is_public = document.getElementById('evPublic').checked;
+  const baseNote = document.getElementById('evNote').value;
+  if (!isAllDay && end <= start) { showFormError('終了時間は開始時間より後にしてください'); return; }
+
+  // 応接室・社用車の重複確認
+  if (selectedRoom) {
+    const conflicts = allEvents.filter(function(e) {
+      return e.category === 'room' && e.room === selectedRoom && e.date === date && e.id !== editingEventId &&
+        !(end <= e.start_time.slice(0,5) || start >= e.end_time.slice(0,5));
+    });
+    if (conflicts.length && !confirm(selectedRoom + 'はこの時間帯に予約が入っています。それでも保存しますか？')) return;
+  }
+  if (selectedCar) {
+    const carConflicts = allEvents.filter(function(e) {
+      return e.category === 'car' && e.room === selectedCar && e.date === date && e.id !== editingEventId &&
+        !(end <= e.start_time.slice(0,5) || start >= e.end_time.slice(0,5));
+    });
+    if (carConflicts.length && !confirm(selectedCar + 'はこの時間帯に予約が入っています。それでも保存しますか？')) return;
+  }
+
+  var calType = document.getElementById('evCalType') ? document.getElementById('evCalType').value : 'personal';
+  var attendeeIds = selectedAttendees.map(function(a){ return a.id; });
+  // メイン予定ペイロード
+  const payload = { title, date, start_time: start, end_time: end, category: cat,
+    room: selectedRoom, note: baseNote, is_public, user_id: currentUser.id,
+    calendar_type: calType, attendee_ids: attendeeIds };
+  const repeat = document.getElementById('evRepeat').value;
+  let error;
+  if (editingEventId) {
+    ({ error } = await sb.from('events').update(payload).eq('id', editingEventId));
+    if (error) { toast('保存に失敗しました: ' + error.message, 'error'); return; }
+    toast('予定を更新しました', 'success');
+  } else if (dateList.length > 1 && repeat === 'none') {
+    // 複数日程の一括登録
+    const payloads = dateList.map(d => ({...payload, date: d}));
+    ({ error } = await sb.from('events').insert(payloads));
+    if (error) { toast('保存に失敗しました: ' + error.message, 'error'); return; }
+    toast(payloads.length + '日分の予定を追加しました', 'success');
+  } else if (repeat !== 'none') {
+    const repeatEnd = document.getElementById('evRepeatEnd').value;
+    const monthDay = parseInt(document.getElementById('repeatMonthDay').value);
+    const weekDays = Array.from(document.querySelectorAll('.repeat-dow:checked')).map(c => parseInt(c.value));
+    if (repeat === 'weekly' && weekDays.length === 0) { toast('繰り返す曜日を選択してください', 'warn'); return; }
+    if (!repeatEnd) { toast('繰り返しの終了日を設定してください', 'warn'); return; }
+    const extraDates = getRepeatDates(date, repeat, repeatEnd, monthDay, weekDays);
+    const allPayloads = [payload, ...extraDates.map(d => ({...payload, date: d}))];
+    ({ error } = await sb.from('events').insert(allPayloads));
+    if (error) { toast('保存に失敗しました: ' + error.message, 'error'); return; }
+    toast(allPayloads.length + '件の予定を追加しました', 'success');
+  } else {
+    ({ error } = await sb.from('events').insert(payload));
+    if (error) { toast('保存に失敗しました: ' + error.message, 'error'); return; }
+    toast('予定を追加しました', 'success');
+    // 社用車予約を別レコードで保存
+    if (selectedCar) {
+      const carPayloads = dateList.map(function(d){ return { title, date: d, start_time: start, end_time: end,
+        category: 'car', room: selectedCar, note: baseNote, is_public: true, user_id: currentUser.id }; });
+      await sb.from('events').insert(carPayloads);
+    }
+    // 印鑑予約を別レコードで保存
+    if (selectedHankos.length > 0) {
+      const hankoPayloads = [];
+      dateList.forEach(function(d){
+        selectedHankos.forEach(function(hid){
+          hankoPayloads.push({ title, date: d, start_time: start, end_time: end,
+            category: 'hanko', room: hid, note: baseNote, is_public: true, user_id: currentUser.id });
+        });
+      });
+      await sb.from('events').insert(hankoPayloads);
+    }
+  }
+  closeEvModal();
+  await loadAll();
+}
+
+async function deleteEvent() {
+  if (!editingEventId || !confirm('この予定を削除しますか？')) return;
+  const { error } = await sb.from('events').delete().eq('id', editingEventId);
+  if (error) { toast('削除に失敗しました', 'error'); return; }
+  toast('削除しました');
+  closeEvModal();
+  await loadAll();
+}
+
+// ─── 詳細モーダル ───
+function showDetail(id) {
+  const e = allEvents.find(ev => ev.id === id);
+  if (!e) return;
+  detailEventId = id;
+  const owner = getProfile(e.user_id);
+  const cc = CAT[e.category] || CAT.meet;
+  const isMine = e.user_id === currentUser.id;
+  const d = document.getElementById('detailContent');
+  d.innerHTML = `
+    <div class="detail-header">
+      <div class="detail-cat-dot" style="background:${cc.dot}"></div>
+      <div class="detail-title">${e.room ? `[${e.room}] ` : ''}${e.title}</div>
+    </div>
+    <div class="detail-meta">
+      <div><i class="ti ti-tag"></i><span class="badge ${cc.cls}">${cc.label}</span>${!e.is_public ? ' <span class="badge" style="background:#F5F3FF;color:#6D28D9"><i class="ti ti-lock" style="font-size:10px"></i> 非公開</span>' : ''}</div>
+      <div><i class="ti ti-calendar"></i>${e.date} ${e.start_time.slice(0,5)}〜${e.end_time.slice(0,5)}</div>
+      ${e.room ? `<div><i class="ti ti-door"></i>${e.room}</div>` : ''}
+      <div><i class="ti ti-user"></i>${owner.name}（${owner.dept}）</div>
+    </div>
+    ${e.note ? `<div class="detail-note">${e.note}</div>` : ''}`;
+  document.getElementById('detailEditBtn').classList.toggle('hidden', !isMine);
+  show('detailModal');
+}
+
+function closeDetailModal() { hide('detailModal'); }
+
+function editFromDetail() {
+  const e = allEvents.find(ev => ev.id === detailEventId);
+  if (!e) return;
+  closeDetailModal();
+  editingEventId = e.id;
+  document.getElementById('evModalTitle').textContent = '予定を編集';
+  document.getElementById('evTitle').value = e.title;
+  document.getElementById('evDate').value = e.date;
+  document.getElementById('evStart').value = e.start_time.slice(0,5);
+  document.getElementById('evEnd').value = e.end_time.slice(0,5);
+  var isAD = e.start_time === '00:00:00' && e.end_time === '23:59:00';
+  var adEl = document.getElementById('evAllDay'); if(adEl) adEl.checked = isAD;
+  var sw2 = document.getElementById('startTimeWrap'); if(sw2) sw2.classList.toggle('hidden', isAD);
+  var ew2 = document.getElementById('endTimeWrap'); if(ew2) ew2.classList.toggle('hidden', isAD);
+  document.getElementById('evCat').value = e.category;
+  document.getElementById('evNote').value = e.note || '';
+  document.getElementById('evPublic').checked = e.is_public;
+  document.querySelectorAll('.hanko-cb').forEach(function(c){ c.checked = false; });
+  // 投稿先復元
+  buildCalTypeOptions();
+  var ctEl = document.getElementById('evCalType');
+  if (ctEl && e.calendar_type) ctEl.value = e.calendar_type;
+  // 参加者復元
+  selectedAttendees = (e.attendee_ids || []).map(function(id) {
+    var p = getProfile(id);
+    return { id: id, name: p.name, color: p.color };
+  });
+  renderAttendeeChips();
+  var ap2 = document.getElementById('attendeePanel'); if(ap2) ap2.classList.add('hidden');
+  if (e.category === 'hanko' && e.room) {
+    var cb = document.querySelector('.hanko-cb[value="' + e.room + '"]');
+    if (cb) { cb.checked = true; updateHankoLabel(); }
+  }
+  if (e.category === 'room') {
+    setTimeout(() => { const s = document.getElementById('evRoom'); if(s) s.value = e.room||''; }, 50);
+  }
+  if (e.category === 'car') {
+    setTimeout(() => { const s = document.getElementById('evCar'); if(s) s.value = e.room||''; }, 50);
+  }
+  document.getElementById('evDeleteBtn').classList.remove('hidden');
+  document.getElementById('evRepeat').value = 'none';
+  var cw2 = document.getElementById('conflictWarn'); if(cw2) cw2.classList.add('hidden');
+  hide('repeatWeeklyWrap'); hide('repeatMonthlyWrap'); hide('repeatEndWrap');
+  var ecEl2 = document.getElementById('evCar');
+  if(ecEl2) {
+    ecEl2.innerHTML = '<option value="">使用しない</option>' +
+      CAR_LIST.map(function(c){ return '<option value="' + c.id + '">' + c.label + '</option>'; }).join('');
+  }
+  onCatChange();
+  show('evModal');
+}
+
+// ─── 通知設定 ───
+function openSettings() {
+  document.getElementById('notifyEnabled').checked = notifyEnabled;
+  document.querySelectorAll('.notify-opt').forEach(btn => {
+    btn.classList.toggle('active', notifyMinutes.includes(Number(btn.dataset.min)));
+  });
+  show('settingsModal');
+}
+function closeSettings() { hide('settingsModal'); }
+
+function onNotifyToggle() {
+  const enabled = document.getElementById('notifyEnabled').checked;
+  if (enabled && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+
+function toggleNotifyMin(btn) {
+  btn.classList.toggle('active');
+}
+
+async function saveSettings() {
+  notifyEnabled = document.getElementById('notifyEnabled').checked;
+  notifyMinutes = Array.from(document.querySelectorAll('.notify-opt.active')).map(b => Number(b.dataset.min));
+  if (!notifyMinutes.length) notifyMinutes = [15];
+
+  await sb.from('profiles').update({
+    notify_enabled: notifyEnabled,
+    notify_minutes: notifyMinutes[0]
+  }).eq('id', currentUser.id);
+
+  if (notifyEnabled && Notification.permission !== 'granted') {
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') toast('通知を許可しました', 'success');
+    else toast('通知が許可されていません。ブラウザの設定をご確認ください', 'warn');
+  } else {
+    toast('通知設定を保存しました', 'success');
+  }
+  closeSettings();
+  startNotifyChecker();
+}
+
+// ─── 通知チェッカー ───
+function clearNotifyTimers() { notifyTimers.forEach(clearTimeout); notifyTimers = []; }
+
+function startNotifyChecker() {
+  clearNotifyTimers();
+  if (!notifyEnabled) return;
+  const myEvs = allEvents.filter(e => e.user_id === currentUser.id);
+  const now = new Date();
+
+  myEvs.forEach(e => {
+    notifyMinutes.forEach(mins => {
+      const evTime = new Date(`${e.date}T${e.start_time}`);
+      const notifyAt = new Date(evTime.getTime() - mins * 60 * 1000);
+      const diff = notifyAt - now;
+      if (diff > 0 && diff < 24 * 60 * 60 * 1000) {
+        const t = setTimeout(() => showNotifPopup(e, mins), diff);
+        notifyTimers.push(t);
+      }
+    });
+  });
+}
+
+function showNotifPopup(e, mins) {
+  const label = mins >= 1440 ? '明日' : mins >= 60 ? `${mins/60}時間前` : `${mins}分前`;
+
+  // ブラウザ通知
+  if (Notification.permission === 'granted') {
+    new Notification(`📅 ${label}: ${e.title}`, { body: `${e.date} ${e.start_time.slice(0,5)}〜${e.end_time.slice(0,5)}`, icon: '' });
+  }
+
+  // 画面内ポップアップ（ブラウザ通知が出なくてもこちらは必ず出る）
+  const popup = document.createElement('div');
+  popup.className = 'notif-popup';
+  popup.innerHTML = `
+    <button class="notif-popup-close" onclick="this.parentElement.remove()"><i class="ti ti-x"></i></button>
+    <div class="notif-popup-title"><i class="ti ti-bell"></i> ${label}です</div>
+    <div class="notif-popup-body">${e.title}<br><span style="color:var(--text3)">${e.start_time.slice(0,5)}〜${e.end_time.slice(0,5)}</span></div>`;
+  document.body.appendChild(popup);
+  setTimeout(() => popup.remove(), 10000);
+}
+
+// ─── 管理者パネル ───
+async function openAdmin() {
+  // 他のモーダルを全部閉じる
+  ['evModal','detailModal','settingsModal'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
+  });
+  try {
+    await loadProfiles();
+    renderAdminUsers();
+    initColorPick();
+    renderCarAdmin();
+  } catch(e) {
+    toast('データ読み込みエラー: ' + e.message, 'error');
+  }
+  show('adminModal');
+}
+function closeAdmin() { hide('adminModal'); }
+
+function renderCarAdmin() {
+  var list = document.getElementById('carAdminList');
+  if (!list) return;
+  var html = '';
+  CAR_LIST.forEach(function(c, i) {
+    html += '<div style="display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--border)">';
+    html += '<span style="flex:1;font-size:12px">' + c.label + '</span>';
+    html += '<input type="text" value="' + c.label + '" data-idx="' + i + '" style="width:120px;padding:3px 6px;font-size:11px;border:1px solid var(--border2);border-radius:4px" onchange="renameCarByEl(this)">';
+    html += '<button data-idx="' + i + '" onclick="removeCarByEl(this)" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:14px"><i class="ti ti-trash"></i></button>';
+    html += '</div>';
+  });
+  list.innerHTML = html;
+}
+
+function addCar() {
+  const name = document.getElementById('newCarName').value.trim();
+  if (!name) return;
+  const id = 'CAR' + (Date.now());
+  CAR_LIST.push({ id, label: name });
+  saveCars(CAR_LIST);
+  document.getElementById('newCarName').value = '';
+  renderCarAdmin();
+  renderResourceTabs();
+  toast(name + 'を追加しました', 'success');
+}
+
+function renameCarByEl(el) { renameCar(parseInt(el.dataset.idx), el.value); }
+function removeCarByEl(el) { removeCar(parseInt(el.dataset.idx)); }
+function renameCar(idx, name) {
+  if (!name.trim()) return;
+  CAR_LIST[idx].label = name.trim();
+  saveCars(CAR_LIST);
+  renderResourceTabs();
+}
+
+function removeCar(idx) {
+  if (!confirm(CAR_LIST[idx].label + 'を削除しますか？')) return;
+  CAR_LIST.splice(idx, 1);
+  saveCars(CAR_LIST);
+  renderCarAdmin();
+  renderResourceTabs();
+  toast('削除しました');
+}
+
+function initColorPick() {
+  const cp = document.getElementById('colorPick');
+  selectedColor = COLORS[0];
+  cp.innerHTML = COLORS.map(c => `<div class="color-swatch${c===selectedColor?' sel':''}" style="background:${c}" onclick="pickColor('${c}',this)"></div>`).join('');
+}
+
+function pickColor(c, el) {
+  selectedColor = c;
+  document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+function renderAdminUsers() {
+  var list = document.getElementById('adminUserList');
+  if (!list) { toast('adminUserListが見つかりません', 'error'); return; }
+  var html = '';
+  allProfiles.forEach(function(p) {
+    var isSelf = p.id === currentUser.id;
+    html += '<div class="user-row">';
+    html += '<div class="avatar" style="background:' + p.color + '33;color:' + p.color + '">' + p.name.slice(0,1) + '</div>';
+    html += '<div class="user-info"><div class="user-name">' + p.name + '</div><div class="user-dept">' + p.dept + '</div></div>';
+    html += '<span class="user-badge ' + (p.is_admin ? 'badge-admin' : 'badge-user') + '">' + (p.is_admin ? '管理者' : 'メンバー') + '</span>';
+    if (!isSelf) {
+      html += '<button data-uid="' + p.id + '" onclick="deleteUserById(this)" style="background:none;border:none;color:var(--danger);cursor:pointer;padding:4px;margin-left:4px"><i class="ti ti-trash" style="font-size:15px" aria-hidden="true"></i></button>';
+    }
+    html += '</div>';
+  });
+  list.innerHTML = html;
+}
+
+async function deleteUserById(el) {
+  var uid = el.dataset.uid;
+  var profile = allProfiles.find(function(p){ return p.id === uid; });
+  var name = profile ? profile.name : 'このユーザー';
+  if (!confirm(name + 'さんを削除しますか？この操作は取り消せません。')) return;
+
+  var { error } = await sb.from('profiles').delete().eq('id', uid);
+  if (error) { toast('削除に失敗しました: ' + error.message, 'error'); return; }
+
+  toast(name + 'さんを削除しました', 'success');
+  await loadProfiles();
+  renderAdminUsers();
+}
+
+async function addUser() {
+  var name = document.getElementById('newName').value.trim();
+  var dept = document.getElementById('newDept').value;
+  var email = document.getElementById('newEmail').value.trim();
+  var pass = document.getElementById('newPass').value;
+  var is_admin = document.getElementById('newIsAdmin').checked;
+
+  if (!name || !dept || !email || !pass) { toast('全項目を入力してください', 'warn'); return; }
+  if (pass.length < 6) { toast('パスワードは6文字以上にしてください', 'warn'); return; }
+
+  // signUpでユーザー作成（emailRedirectToを指定することで確認メールが自動送信される）
+  var result = await sb.auth.signUp({
+    email: email,
+    password: pass,
+    options: {
+      data: { name: name, dept: dept, color: selectedColor, is_admin: is_admin },
+      emailRedirectTo: window.location.origin
+    }
+  });
+
+  if (result.error) { toast('追加に失敗: ' + result.error.message, 'error'); return; }
+
+  toast(name + 'さんを追加しました。確認メールを送信しました', 'success');
+  document.getElementById('newName').value = '';
+  document.getElementById('newEmail').value = '';
+  document.getElementById('newPass').value = '';
+  document.getElementById('newDept').value = '';
+  document.getElementById('newIsAdmin').checked = false;
+  await loadProfiles();
+  renderAdminUsers();
+}
+
+// ─── ユーティリティ ───
+function show(id) { document.getElementById(id).classList.remove('hidden'); }
+function hide(id) { document.getElementById(id).classList.add('hidden'); }
+
+// ─── 起動 ───
+init();
+
+// ─── ヘッダーボタン（onclick属性を使わない安全な方式）───
+document.addEventListener('DOMContentLoaded', function() {
+  var nb = document.getElementById('notifyBtn');
+  var ab = document.getElementById('adminBtn');
+  var ae = document.getElementById('addEvBtn');
+  var lb = document.getElementById('logoutBtn');
+  if (nb) nb.addEventListener('click', function(){ openSettings(); });
+  if (ab) ab.addEventListener('click', function(){ openAdmin(); });
+  if (ae) ae.addEventListener('click', function(){ openAddModal(); });
+  if (lb) lb.addEventListener('click', function(){ doLogout(); });
+});
+</script>
+</body>
+</html>
