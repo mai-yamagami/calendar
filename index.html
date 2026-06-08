@@ -349,9 +349,9 @@ input, select, textarea { font-family: inherit; }
   </div>
   <div class="cal-wrap" id="calWrap">
     <div class="cal-nav">
-      <button class="hdr-btn" onclick="moveMonth(-1)"><span aria-hidden="true">◀</span></button>
+      <button class="hdr-btn" onclick="moveCalendar(-1)"><span aria-hidden="true">◀</span></button>
       <h2 id="calTitle"></h2>
-      <button class="hdr-btn" onclick="moveMonth(1)"><span aria-hidden="true">▶</span></button>
+      <button class="hdr-btn" onclick="moveCalendar(1)"><span aria-hidden="true">▶</span></button>
       <button class="hdr-btn" onclick="goToday()">今日</button>
     </div>
     <div class="cal-grid" id="calGrid"></div>
@@ -1175,7 +1175,11 @@ function getVisibleEvents() {
       if (!isMine && isInvited && !e.is_public) return false;
     } else if (viewMode === 'all') {
       if (calType === 'personal') {
-        if (e.user_id !== currentUser.id && !e.is_public) return false;
+        // 自分の予定、公開予定、または自分が参加者の予定
+        var isMyEvent = e.user_id === currentUser.id;
+        var isPublic = e.is_public;
+        var isInvitedAll = attendees.includes(currentUser.id);
+        if (!isMyEvent && !isPublic && !isInvitedAll) return false;
       }
     } else if (viewMode.startsWith('resource_')) {
       return false;
@@ -1238,6 +1242,25 @@ function setView(v) {
 
 // ─── カレンダー描画 ───
 function moveMonth(d) { curDate.setDate(1); curDate.setMonth(curDate.getMonth() + d); renderCal(); renderRoom(); }
+
+function moveCalendar(d) {
+  if (calView === 'month' || calView === 'all') {
+    // 月単位で移動
+    curDate.setDate(1);
+    curDate.setMonth(curDate.getMonth() + d);
+  } else if (calView === 'week') {
+    // 週単位で移動
+    curDate.setDate(curDate.getDate() + (d * 7));
+  } else if (calView === '3day') {
+    // 3日単位で移動
+    curDate.setDate(curDate.getDate() + (d * 3));
+  } else if (calView === 'day') {
+    // 1日単位で移動
+    curDate.setDate(curDate.getDate() + d);
+  }
+  renderCal();
+  renderRoom();
+}
 function goToday() { curDate = new Date(); renderCal(); renderRoom(); }
 
 function renderCal() {
