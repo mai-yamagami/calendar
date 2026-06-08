@@ -828,12 +828,14 @@ function renderAllView() {
   grid.style.display = 'block';
 
   // 表示期間（今週月〜日）
-  var start = new Date(curDate);
-  start.setDate(start.getDate() - start.getDay() + 1);
+  var startBase = new Date(curDate);
+  startBase.setDate(startBase.getDate() - startBase.getDay() + 1);
   var days = [];
   for (var i = 0; i < 7; i++) {
-    var d = new Date(start); d.setDate(start.getDate() + i); days.push(d);
+    var d = new Date(startBase.getFullYear(), startBase.getMonth(), startBase.getDate() + i);
+    days.push(d);
   }
+  var start = days[0];
   document.getElementById('calTitle').textContent =
     (start.getMonth()+1) + '/' + start.getDate() + '（月）〜' +
     (days[6].getMonth()+1) + '/' + days[6].getDate() + '（日）';
@@ -927,8 +929,7 @@ function renderTimelineView() {
   // 日付リスト生成
   var dateList = [];
   for (var i = 0; i < days; i++) {
-    var d = new Date(startDate);
-    d.setDate(startDate.getDate() + i);
+    var d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
     dateList.push(d);
   }
 
