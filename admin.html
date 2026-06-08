@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>管理画面 - 社内カレンダー</title>
+<script>
+  const SUPABASE_URL = 'https://repkkbtozmpwbasriqmz.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlcGtrYnRvem1wd2Jhc3JpcW16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5NTMwNTMsImV4cCI6MjA5NTUyOTA1M30.UjO5uxcfEsupHEn3ap48ZZx046fI1K7pPg2Gr4aFEr8';
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Helvetica Neue',Arial,sans-serif;font-size:14px;background:#f5f5f5;color:#333}
+.header{background:#2563EB;color:#fff;padding:12px 20px;display:flex;align-items:center;justify-content:space-between}
+.header h1{font-size:16px;font-weight:500}
+.header a{color:#fff;font-size:13px;text-decoration:none;padding:6px 12px;border:1px solid rgba(255,255,255,0.4);border-radius:4px}
+.container{max-width:900px;margin:24px auto;padding:0 16px}
+.card{background:#fff;border-radius:8px;border:1px solid #e0e0e0;margin-bottom:20px;overflow:hidden}
+.card-header{padding:14px 16px;border-bottom:1px solid #e0e0e0;font-weight:500;font-size:15px;background:#fafafa}
+.card-body{padding:16px}
+.btn{padding:8px 16px;border:none;border-radius:4px;font-size:13px;cursor:pointer;font-family:inherit}
+.btn-primary{background:#2563EB;color:#fff}
+.btn-danger{background:#DC2626;color:#fff}
+.btn-sm{padding:4px 10px;font-size:12px}
+input,select{padding:8px 10px;border:1px solid #d0d0d0;border-radius:4px;font-size:13px;font-family:inherit;width:100%}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.form-row label{display:block;font-size:11px;color:#666;margin-bottom:3px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:8px 10px;background:#f5f5f5;border-bottom:2px solid #e0e0e0;font-size:12px;color:#666}
+td{padding:8px 10px;border-bottom:1px solid #f0f0f0;font-size:13px}
+tr:hover td{background:#fafafa}
+.badge{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:500}
+.badge-admin{background:#EFF6FF;color:#1D4ED8}
+.badge-user{background:#f0f0f0;color:#666}
+.toast{position:fixed;top:16px;right:16px;background:#333;color:#fff;padding:10px 16px;border-radius:4px;font-size:13px;z-index:9999;display:none}
+.toast.show{display:block}
+.toast.success{background:#16A34A}
+.toast.error{background:#DC2626}
+.colors{display:flex;gap:6px;flex-wrap:wrap}
+.color-swatch{width:24px;height:24px;border-radius:50%;cursor:pointer;border:2px solid transparent}
+.color-swatch.active{border-color:#333;transform:scale(1.2)}
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center}
+.login-card{background:#fff;border-radius:8px;padding:2rem;width:360px;border:1px solid #e0e0e0;box-shadow:0 4px 12px rgba(0,0,0,0.1)}
+.login-card h2{margin-bottom:1rem;font-size:18px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:#666;margin-bottom:3px}
+.err{color:#DC2626;font-size:12px;margin-top:6px;min-height:18px}
+.tab-bar{display:flex;border-bottom:2px solid #e0e0e0;margin-bottom:16px}
+.tab{padding:8px 16px;font-size:13px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:#666}
+.tab.active{color:#2563EB;border-bottom-color:#2563EB;font-weight:500}
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<div id="loginWrap" class="login-wrap">
+  <div class="login-card">
+    <h2>管理画面ログイン</h2>
+    <div class="field"><label>メールアドレス</label><input type="email" id="loginEmail" placeholder="admin@example.com"></div>
+    <div class="field"><label>パスワード</label><input type="password" id="loginPass"></div>
+    <button class="btn btn-primary" style="width:100%" onclick="doLogin()">ログイン</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+</div>
+
+<div id="appWrap" style="display:none">
+  <div class="header">
+    <h1>⚙ 管理画面 - 社内カレンダー</h1>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span id="adminName" style="font-size:13px"></span>
+      <a href="javascript:doLogout()">ログアウト</a>
+      <a href="index.html">← カレンダーへ</a>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="tab-bar">
+      <div class="tab active" onclick="showTab('users')">👥 ユーザー管理</div>
+      <div class="tab" onclick="showTab('resources')">🚗 リソース管理</div>
+    </div>
+
+    <!-- ユーザー管理 -->
+    <div id="tabUsers">
+      <div class="card">
+        <div class="card-header">👤 新しいユーザーを追加</div>
+        <div class="card-body">
+          <div class="form-row">
+            <div><label>氏名</label><input type="text" id="newName" placeholder="山田 太郎"></div>
+            <div><label>部署</label>
+              <select id="newDept">
+                <option value="">選択してください</option>
+                <option>営業部</option><option>経理部</option><option>営業事務部</option>
+                <option>管理部</option><option>経営戦略部</option><option>その他</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div><label>メールアドレス</label><input type="email" id="newEmail" placeholder="yamada@company.com"></div>
+            <div><label>初期パスワード（6文字以上）</label><input type="password" id="newPass" placeholder="password123"></div>
+          </div>
+          <div style="margin-bottom:10px">
+            <label style="font-size:11px;color:#666;display:block;margin-bottom:4px">アバターの色</label>
+            <div class="colors" id="colorPick"></div>
+          </div>
+          <div style="margin-bottom:12px">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer">
+              <input type="checkbox" id="newIsAdmin"> 管理者権限を付与
+            </label>
+          </div>
+          <button class="btn btn-primary" onclick="addUser()">＋ ユーザーを追加</button>
+          <div style="font-size:11px;color:#888;margin-top:6px">※ メール確認なしで即ログインできます</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+          <span>📋 登録ユーザー一覧</span>
+          <button class="btn btn-sm" style="background:#f0f0f0" onclick="loadUsers()">🔄 更新</button>
+        </div>
+        <div class="card-body" style="padding:0">
+          <table>
+            <thead><tr><th>名前</th><th>部署</th><th>メール</th><th>権限</th><th>操作</th></tr></thead>
+            <tbody id="userTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- リソース管理 -->
+    <div id="tabResources" style="display:none">
+      <div class="card">
+        <div class="card-header">＋ リソースを追加</div>
+        <div class="card-body">
+          <div class="form-row">
+            <div><label>名称</label><input type="text" id="newResLabel" placeholder="例: プリウス"></div>
+            <div><label>種別</label>
+              <select id="newResType">
+                <option value="car">社用車</option>
+                <option value="room">応接室</option>
+                <option value="hanko">印鑑</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="addResource()">＋ 追加</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+          <span>📋 リソース一覧</span>
+          <button class="btn btn-sm" style="background:#f0f0f0" onclick="loadResources()">🔄 更新</button>
+        </div>
+        <div class="card-body" style="padding:0">
+          <table>
+            <thead><tr><th>名称</th><th>種別</th><th>ID</th><th>操作</th></tr></thead>
+            <tbody id="resourceTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const COLORS = ['#2563EB','#16A34A','#D97706','#DC2626','#7C3AED','#DB2777','#0891B2','#059669','#EA580C','#6366F1'];
+let selectedColor = COLORS[0];
+let currentProfile = null;
+
+function toast(msg, type='') {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show ' + type;
+  setTimeout(function(){ el.className = 'toast'; }, 3000);
+}
+
+function showTab(tab) {
+  document.getElementById('tabUsers').style.display = tab === 'users' ? '' : 'none';
+  document.getElementById('tabResources').style.display = tab === 'resources' ? '' : 'none';
+  document.querySelectorAll('.tab').forEach(function(t, i){
+    t.classList.toggle('active', (i===0 && tab==='users') || (i===1 && tab==='resources'));
+  });
+  if (tab === 'resources') loadResources();
+}
+
+// カラーピッカー
+function initColors() {
+  var cp = document.getElementById('colorPick');
+  cp.innerHTML = COLORS.map(function(c) {
+    return '<div class="color-swatch' + (c===selectedColor?' active':'') + '" style="background:' + c + '" data-color="' + c + '" onclick="pickColor(this)"></div>';
+  }).join('');
+}
+
+function pickColor(el) {
+  selectedColor = el.dataset.color;
+  document.querySelectorAll('.color-swatch').forEach(function(s){ s.classList.remove('active'); });
+  el.classList.add('active');
+}
+
+// ログイン
+async function doLogin() {
+  var email = document.getElementById('loginEmail').value.trim();
+  var pass = document.getElementById('loginPass').value;
+  var err = document.getElementById('loginErr');
+  if (!email || !pass) { err.textContent = 'メールとパスワードを入力してください'; return; }
+  var result = await sb.auth.signInWithPassword({ email, password: pass });
+  if (result.error) { err.textContent = 'ログインに失敗しました'; return; }
+  var profile = await sb.from('profiles').select('*').eq('id', result.data.user.id).single();
+  if (!profile.data || !profile.data.is_admin) {
+    err.textContent = '管理者権限がありません';
+    await sb.auth.signOut();
+    return;
+  }
+  currentProfile = profile.data;
+  document.getElementById('adminName').textContent = profile.data.name;
+  document.getElementById('loginWrap').style.display = 'none';
+  document.getElementById('appWrap').style.display = '';
+  initColors();
+  loadUsers();
+}
+
+document.getElementById('loginPass').addEventListener('keydown', function(e){ if(e.key==='Enter') doLogin(); });
+
+async function doLogout() {
+  await sb.auth.signOut();
+  document.getElementById('loginWrap').style.display = '';
+  document.getElementById('appWrap').style.display = 'none';
+}
+
+// ユーザー管理
+async function loadUsers() {
+  var result = await sb.from('profiles').select('*').order('name');
+  if (result.error) { toast('読み込み失敗', 'error'); return; }
+  var tbody = document.getElementById('userTable');
+  tbody.innerHTML = result.data.map(function(p) {
+    return '<tr>' +
+      '<td><div style="display:flex;align-items:center;gap:6px"><div style="width:20px;height:20px;border-radius:50%;background:' + p.color + '33;color:' + p.color + ';font-size:10px;display:flex;align-items:center;justify-content:center;font-weight:600">' + p.name.slice(0,1) + '</div>' + p.name + '</div></td>' +
+      '<td>' + p.dept + '</td>' +
+      '<td style="font-size:12px;color:#666">' + (p.id || '') + '</td>' +
+      '<td><span class="badge ' + (p.is_admin?'badge-admin':'badge-user') + '">' + (p.is_admin?'管理者':'メンバー') + '</span></td>' +
+      '<td><button class="btn btn-danger btn-sm" data-uid="' + p.id + '" data-name="' + p.name + '" onclick="deleteUser(this)">削除</button></td>' +
+      '</tr>';
+  }).join('');
+}
+
+async function addUser() {
+  var name = document.getElementById('newName').value.trim();
+  var dept = document.getElementById('newDept').value;
+  var email = document.getElementById('newEmail').value.trim();
+  var pass = document.getElementById('newPass').value;
+  var is_admin = document.getElementById('newIsAdmin').checked;
+  if (!name || !dept || !email || !pass) { toast('全項目を入力してください', 'error'); return; }
+  if (pass.length < 6) { toast('パスワードは6文字以上にしてください', 'error'); return; }
+
+  // ユーザー作成
+  var result = await sb.auth.signUp({
+    email, password: pass,
+    options: {
+      data: { name, dept, color: selectedColor, is_admin },
+      emailRedirectTo: null
+    }
+  });
+  if (result.error) { toast('追加に失敗: ' + result.error.message, 'error'); return; }
+  if (result.data.user && result.data.user.identities && result.data.user.identities.length === 0) {
+    toast('このメールアドレスはすでに登録されています', 'error'); return;
+  }
+
+  // profilesテーブルに直接insert（トリガーが失敗してもこちらで確実に登録）
+  if (result.data.user) {
+    var uid = result.data.user.id;
+    var profileResult = await sb.from('profiles').upsert({
+      id: uid,
+      name: name,
+      dept: dept,
+      color: selectedColor,
+      is_admin: is_admin,
+      notify_minutes: 15,
+      notify_enabled: true
+    });
+    if (profileResult.error) {
+      toast('プロフィール登録に失敗: ' + profileResult.error.message, 'error'); return;
+    }
+  }
+
+  toast(name + 'さんを追加しました', 'success');
+  document.getElementById('newName').value = '';
+  document.getElementById('newEmail').value = '';
+  document.getElementById('newPass').value = '';
+  document.getElementById('newDept').value = '';
+  document.getElementById('newIsAdmin').checked = false;
+  setTimeout(loadUsers, 1000);
+}
+
+async function deleteUser(el) {
+  var uid = el.dataset.uid;
+  var name = el.dataset.name;
+  if (!confirm(name + 'さんを削除しますか？この操作は取り消せません。')) return;
+  var result = await sb.from('profiles').delete().eq('id', uid);
+  if (result.error) { toast('削除に失敗: ' + result.error.message, 'error'); return; }
+  toast(name + 'さんを削除しました', 'success');
+  loadUsers();
+}
+
+// リソース管理
+async function loadResources() {
+  var result = await sb.from('resources').select('*').order('type').order('sort_order');
+  if (result.error) { toast('読み込み失敗', 'error'); return; }
+  var typeLabels = { room:'応接室', car:'社用車', hanko:'印鑑' };
+  var tbody = document.getElementById('resourceTable');
+  tbody.innerHTML = result.data.map(function(r) {
+    return '<tr>' +
+      '<td><input type="text" value="' + r.label + '" data-id="' + r.id + '" onblur="updateResource(this)" style="width:140px;padding:4px 6px;font-size:12px"></td>' +
+      '<td>' + (typeLabels[r.type] || r.type) + '</td>' +
+      '<td style="font-size:11px;color:#999">' + r.id + '</td>' +
+      '<td><button class="btn btn-danger btn-sm" data-id="' + r.id + '" data-label="' + r.label + '" onclick="deleteResource(this)">削除</button></td>' +
+      '</tr>';
+  }).join('');
+}
+
+async function addResource() {
+  var label = document.getElementById('newResLabel').value.trim();
+  var type = document.getElementById('newResType').value;
+  if (!label) { toast('名称を入力してください', 'error'); return; }
+  var id = type.toUpperCase() + '_' + Date.now();
+  var result = await sb.from('resources').insert({ id, label, type, sort_order: 99 });
+  if (result.error) { toast('追加に失敗: ' + result.error.message, 'error'); return; }
+  toast(label + 'を追加しました', 'success');
+  document.getElementById('newResLabel').value = '';
+  loadResources();
+}
+
+async function updateResource(el) {
+  var id = el.dataset.id;
+  var label = el.value.trim();
+  if (!label) return;
+  await sb.from('resources').update({ label }).eq('id', id);
+  toast('更新しました', 'success');
+}
+
+async function deleteResource(el) {
+  var id = el.dataset.id;
+  var label = el.dataset.label;
+  if (!confirm(label + 'を削除しますか？')) return;
+  await sb.from('resources').delete().eq('id', id);
+  toast('削除しました', 'success');
+  loadResources();
+}
+
+// 自動ログインチェック
+sb.auth.getSession().then(function(result) {
+  if (result.data.session) {
+    sb.from('profiles').select('*').eq('id', result.data.session.user.id).single().then(function(p) {
+      if (p.data && p.data.is_admin) {
+        currentProfile = p.data;
+        document.getElementById('adminName').textContent = p.data.name;
+        document.getElementById('loginWrap').style.display = 'none';
+        document.getElementById('appWrap').style.display = '';
+        initColors();
+        loadUsers();
+      }
+    });
+  }
+});
+</script>
+</body>
+</html>
