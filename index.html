@@ -881,7 +881,14 @@ function renderAllView() {
     days.forEach(function(d) {
       var ds = fmtDate(d);
       var isToday = d.toDateString() === today.toDateString();
-      var dayEvs = evs.filter(function(e){ return e.date === ds && e.user_id === user.id && (e.calendar_type === 'personal' || !e.calendar_type); });
+      var dayEvs = evs.filter(function(e){
+        if (e.date !== ds) return false;
+        if (e.calendar_type && e.calendar_type !== 'personal') return false;
+        var isOwner = e.user_id === user.id;
+        var attendees = e.attendee_ids || [];
+        var isAttendee = attendees.includes(user.id);
+        return isOwner || isAttendee;
+      });
       html += '<td' + (isToday?' class="grid-today"':'') + ' data-date="' + ds + '" onclick="openAddModalFromSlot(this)" style="cursor:pointer;min-height:48px">';
       dayEvs.forEach(function(e) {
         var cc = CAT[e.category] || CAT.deal;
@@ -1171,11 +1178,8 @@ function getVisibleEvents() {
     }
 
     if (viewMode === 'mine') {
-      var isMine = e.user_id === currentUser.id;
-      var isInvited = attendees.includes(currentUser.id);
-      if (!isMine && !isInvited) return false;
-      // 他人の予定で参加者の場合は公開予定のみ
-      if (!isMine && isInvited && !e.is_public) return false;
+      // 自分タブは自分が作った予定のみ
+      if (e.user_id !== currentUser.id) return false;
     } else if (viewMode === 'all') {
       if (calType === 'personal') {
         // 自分の予定、公開予定、または自分が参加者の予定
