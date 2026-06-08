@@ -312,12 +312,12 @@ input, select, textarea { font-family: inherit; }
       <span aria-hidden="true">📅</span>
       <span class="full">社内カレンダー</span>
     </div>
-    <div class="user-chip">
+    <div class="user-chip" style="cursor:pointer" onclick="openProfile()">
       <div class="avatar" id="headerAvatar"></div>
       <span id="headerName" style="display:none" class="full"></span>
     </div>
     <button class="hdr-btn accent" id="addEvBtn" onclick="openAddModal()">＋ 予定追加</button>
-    <button class="hdr-btn" id="pwBtn" onclick="openPasswordModal()">🔑</button>
+    <button class="hdr-btn" id="pwBtn" onclick="openPasswordModal()">パスワード変更</button>
     <button class="hdr-btn" id="logoutBtn" onclick="doLogout()">⏻ ログアウト</button>
   </div>
 
@@ -525,6 +525,17 @@ input, select, textarea { font-family: inherit; }
       <button class="btn-danger-ghost hidden" id="evDeleteBtn" onclick="deleteEvent()"><span aria-hidden="true">🗑</span> 削除</button>
       <button class="btn-ghost" onclick="closeEvModal()">キャンセル</button>
       <button class="btn-save" onclick="saveEvent()"><span aria-hidden="true">✓</span> 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- プロフィールモーダル -->
+<div class="modal-bg hidden" id="profileModal">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-title">👤 マイプロフィール</div>
+    <div id="profileContent"></div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="hide('profileModal')">閉じる</button>
     </div>
   </div>
 </div>
@@ -1151,6 +1162,35 @@ async function doLogin() {
   if (error) errEl.textContent = 'メールアドレスまたはパスワードが違います';
 }
 document.getElementById('loginPass')?.addEventListener('keydown', e => { if (e.key==='Enter') doLogin(); });
+
+function openProfile() {
+  var p = currentProfile;
+  if (!p) return;
+  // 同じ部署のメンバーを取得
+  var deptMembers = allProfiles.filter(function(m){ return m.dept === p.dept && m.id !== p.id; });
+  var deptHtml = deptMembers.length > 0
+    ? deptMembers.map(function(m){
+        return '<span style="display:inline-flex;align-items:center;gap:4px;margin-right:8px">' +
+          '<div class="avatar" style="width:20px;height:20px;font-size:9px;background:' + m.color + '33;color:' + m.color + '">' + m.name.slice(0,1) + '</div>' +
+          m.name + '</span>';
+      }).join('')
+    : '<span style="color:var(--text3)">同じ部署のメンバーはいません</span>';
+
+  var html =
+    '<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">' +
+    '<div class="avatar" style="width:48px;height:48px;font-size:20px;background:' + p.color + '33;color:' + p.color + '">' + p.name.slice(0,1) + '</div>' +
+    '<div><div style="font-size:18px;font-weight:700">' + p.name + '</div>' +
+    '<div style="font-size:13px;color:var(--text2)">' + p.dept + '</div></div></div>' +
+    '<div style="background:var(--surface2);border-radius:var(--radius-sm);padding:12px;margin-bottom:12px">' +
+    '<div style="font-size:12px;color:var(--text2);margin-bottom:4px">登録メールアドレス</div>' +
+    '<div style="font-size:13px">' + (currentUser ? currentUser.email : '') + '</div></div>' +
+    '<div style="margin-bottom:12px">' +
+    '<div style="font-size:12px;color:var(--text2);margin-bottom:6px">同じ部署のメンバー（' + p.dept + '）</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:4px">' + deptHtml + '</div></div>';
+
+  document.getElementById('profileContent').innerHTML = html;
+  show('profileModal');
+}
 
 function openPasswordModal() {
   document.getElementById('newPassword').value = '';
