@@ -12,14 +12,11 @@
 </script>
 <!-- ★★★ここまで★★★ -->
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
 <style>
-/* Tabler Icons インライン定義 */
-.ti { display:inline-block; width:1em; height:1em; vertical-align:-0.125em; }
-.ti::before { font-family: 'tabler-icons'; font-style: normal; }
+
 </style>
-<link rel="preconnect" href="https://cdn.jsdelivr.net">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.0.0/dist/tabler-icons.min.css" integrity="sha256-vkBXnloNenS6NaNVUFr2pFZu5LxGXXwKPYZHIg4TiJQ=" crossorigin="anonymous">
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 
@@ -161,12 +158,25 @@ input, select, textarea { font-family: inherit; }
 .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 8px; }
 .attendee-chip { display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:12px;font-size:11px;font-weight:500;background:var(--accent-light);color:var(--accent); }
 .attendee-chip button { background:none;border:none;color:var(--accent);cursor:pointer;font-size:13px;line-height:1;padding:0 }
-.attendee-row { display:flex;align-items:center;gap:8px;padding:7px 12px;cursor:pointer;font-size:13px; }
+.attendee-row { display:flex;align-items:center;gap:10px;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border); }
+.attendee-row:last-child { border-bottom:none; }
 .attendee-row:hover { background:var(--surface2); }
-.attendee-row input[type=checkbox] { flex-shrink:0; }
+.attendee-row input[type=checkbox] { flex-shrink:0;width:16px;height:16px;cursor:pointer; }
+.attendee-name { flex:1;font-size:13px; }
+.attendee-dept { font-size:11px;color:var(--text3);flex-shrink:0; }
 .cal-header-tabs { display:flex;gap:4px;padding:8px 16px 0;background:var(--surface);border-bottom:1px solid var(--border); }
 .cal-tab { padding:6px 14px;font-size:12px;font-weight:500;border:none;background:transparent;color:var(--text2);border-bottom:2px solid transparent;cursor:pointer;transition:all 0.15s; }
 .cal-tab.active { color:var(--accent);border-bottom-color:var(--accent); }
+.grid-view { overflow-x:auto; }
+.grid-table { border-collapse:collapse; min-width:100%; }
+.grid-table th { background:var(--surface);border:1px solid var(--border);padding:6px 8px;font-size:11px;font-weight:500;color:var(--text2);white-space:nowrap;position:sticky;top:0;z-index:2; }
+.grid-table td { border:1px solid var(--border);padding:4px 6px;vertical-align:top;min-width:90px;min-height:60px;background:var(--surface); }
+.grid-table td:first-child { min-width:110px;background:var(--surface2);position:sticky;left:0;z-index:1; }
+.grid-user-name { font-size:12px;font-weight:500;color:var(--text); }
+.grid-user-dept { font-size:10px;color:var(--text3); }
+.grid-today { background:var(--accent-light) !important; }
+.grid-dow-sun { color:#EF4444; }
+.grid-dow-sat { color:var(--accent); }
 .week-grid { display:grid;gap:2px; }
 .week-time-col { width:44px;flex-shrink:0;font-size:10px;color:var(--text3);text-align:right;padding-right:6px; }
 .week-day-col { flex:1;min-width:0; }
@@ -279,7 +289,7 @@ input, select, textarea { font-family: inherit; }
 <div class="hidden" id="loginScreen">
   <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1rem;">
     <div class="login-card">
-      <div class="login-logo"><i class="ti ti-calendar-event"></i> 社内カレンダー</div>
+      <div class="login-logo"><span aria-hidden="true">📅</span> 社内カレンダー</div>
       <div class="login-sub">ログインしてください</div>
       <div class="field">
         <label>メールアドレス</label>
@@ -299,21 +309,23 @@ input, select, textarea { font-family: inherit; }
 <div class="hidden" id="mainScreen">
   <div class="header">
     <div class="header-logo">
-      <i class="ti ti-calendar-event"></i>
+      <span aria-hidden="true">📅</span>
       <span class="full">社内カレンダー</span>
     </div>
     <div class="user-chip">
       <div class="avatar" id="headerAvatar"></div>
       <span id="headerName" style="display:none" class="full"></span>
     </div>
-    <button class="hdr-btn" id="notifyBtn" title="通知設定">🔔 通知</button>
-    <button class="hdr-btn hidden" id="adminBtn">⚙ 管理</button>
-    <button class="hdr-btn accent" id="addEvBtn">＋ 予定追加</button>
-    <button class="hdr-btn" id="logoutBtn">⏻ ログアウト</button>
+    <button class="hdr-btn accent" id="addEvBtn" onclick="openAddModal()">＋ 予定追加</button>
+    <button class="hdr-btn" id="logoutBtn" onclick="doLogout()">⏻ ログアウト</button>
   </div>
 
   <div class="filters" id="viewFilterBar"></div>
   <div class="filters" style="padding-top:4px;padding-bottom:4px">
+    <span class="filter-label" id="userFilterLabel" style="display:none">ユーザー</span>
+    <select id="userFilter" onchange="renderCal()" style="display:none">
+      <option value="">全員</option>
+    </select>
     <span class="filter-label">カテゴリ</span>
     <select id="catFilter" onchange="renderCal()">
       <option value="">すべて</option>
@@ -328,7 +340,8 @@ input, select, textarea { font-family: inherit; }
     </select>
   </div>
 
-  <div class="cal-header-tabs">
+  <div class="cal-header-tabs" id="calTabs">
+    <button class="cal-tab" id="tabAll" onclick="setCalView('all')">一覧表示</button>
     <button class="cal-tab active" id="tabMonth" onclick="setCalView('month')">月</button>
     <button class="cal-tab" id="tabWeek" onclick="setCalView('week')">週</button>
     <button class="cal-tab" id="tab3day" onclick="setCalView('3day')">3日</button>
@@ -336,9 +349,9 @@ input, select, textarea { font-family: inherit; }
   </div>
   <div class="cal-wrap" id="calWrap">
     <div class="cal-nav">
-      <button class="hdr-btn" onclick="moveMonth(-1)"><i class="ti ti-chevron-left"></i></button>
+      <button class="hdr-btn" onclick="moveMonth(-1)"><span aria-hidden="true">◀</span></button>
       <h2 id="calTitle"></h2>
-      <button class="hdr-btn" onclick="moveMonth(1)"><i class="ti ti-chevron-right"></i></button>
+      <button class="hdr-btn" onclick="moveMonth(1)"><span aria-hidden="true">▶</span></button>
       <button class="hdr-btn" onclick="goToday()">今日</button>
     </div>
     <div class="cal-grid" id="calGrid"></div>
@@ -346,11 +359,11 @@ input, select, textarea { font-family: inherit; }
 
   <div class="room-panel">
     <div class="room-panel-header">
-      <i class="ti ti-building"></i> リソース予約状況
+      <span aria-hidden="true">🏢</span> リソース予約状況
       <div class="room-date-nav">
-        <button onclick="moveResourceDate(-1)"><i class="ti ti-chevron-left"></i></button>
+        <button onclick="moveResourceDate(-1)"><span aria-hidden="true">◀</span></button>
         <span class="room-date-label" id="resourceDateLabel"></span>
-        <button onclick="moveResourceDate(1)"><i class="ti ti-chevron-right"></i></button>
+        <button onclick="moveResourceDate(1)"><span aria-hidden="true">▶</span></button>
         <button class="hdr-btn" style="height:24px;font-size:11px;padding:0 8px" onclick="goResourceToday()">今日</button>
       </div>
     </div>
@@ -362,7 +375,7 @@ input, select, textarea { font-family: inherit; }
 <!-- 予定追加/編集モーダル -->
 <div class="modal-bg hidden" id="evModal">
   <div class="modal">
-    <div class="modal-title"><i class="ti ti-calendar-plus"></i> <span id="evModalTitle">予定を追加</span></div>
+    <div class="modal-title"><span aria-hidden="true">📅</span> <span id="evModalTitle">予定を追加</span></div>
 
     <div class="mfield">
       <label>タイトル <span style="color:var(--danger)">*</span></label>
@@ -388,7 +401,7 @@ input, select, textarea { font-family: inherit; }
         </select>
       </div>
     <div class="toggle-row" style="margin-bottom:12px">
-      <span><i class="ti ti-calendar-event" style="color:var(--accent)"></i> 終日</span>
+      <span><span aria-hidden="true">📅</span> 終日</span>
       <label class="sw"><input type="checkbox" id="evAllDay" onchange="toggleAllDay()"><span class="sw-track"></span></label>
     </div>
       <div class="mfield" id="startTimeWrap">
@@ -402,7 +415,7 @@ input, select, textarea { font-family: inherit; }
     </div>
 
     <div style="background:var(--surface2);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:12px;border:1px solid var(--border)">
-      <div style="font-size:12px;font-weight:500;color:var(--text2);margin-bottom:8px"><i class="ti ti-building" aria-hidden="true" style="font-size:13px;vertical-align:-2px;margin-right:4px"></i>リソース使用 <span style="font-size:10px;font-weight:400">（任意・複数選択可）</span></div>
+      <div style="font-size:12px;font-weight:500;color:var(--text2);margin-bottom:8px"><span aria-hidden="true">🏢</span>リソース使用 <span style="font-size:10px;font-weight:400">（任意・複数選択可）</span></div>
       <div class="mfield" style="margin-bottom:8px">
         <label>応接室</label>
         <select id="evRoom" onchange="checkConflict()">
@@ -421,21 +434,23 @@ input, select, textarea { font-family: inherit; }
         <label>印鑑</label>
         <div style="position:relative" id="hankoWrap">
           <div id="hankoDisplay" onclick="toggleHankoDropdown()" style="width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface);cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:space-between">
-            <span id="hankoLabel" style="color:var(--text3)">使用しない</span>
-            <i class="ti ti-chevron-down" style="font-size:13px;color:var(--text3)" aria-hidden="true"></i>
+            <span id="hankoLabel" style="color:var(--text)">使用しない</span>
+            <span>▼</span>
           </div>
           <div id="hankoDropdown" class="hidden" style="position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:300;background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-sm);box-shadow:var(--shadow-md)">
-            <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VI実印" onchange="updateHankoLabel()"> VI 実印</label>
-            <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VI銀行印" onchange="updateHankoLabel()"> VI 銀行印</label>
-            <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VI認印" onchange="updateHankoLabel()"> VI 認印</label>
-            <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VM実印" onchange="updateHankoLabel()"> VM 実印</label>
-            <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VM銀行印" onchange="updateHankoLabel()"> VM 銀行印</label>
-            <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px"><input type="checkbox" class="hanko-cb" value="VM認印" onchange="updateHankoLabel()"> VM 認印</label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0">
+              <label style="display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border);border-right:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VI実印" onchange="updateHankoLabel()"> VI 実印</label>
+              <label style="display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VM実印" onchange="updateHankoLabel()"> VM 実印</label>
+              <label style="display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border);border-right:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VI銀行印" onchange="updateHankoLabel()"> VI 銀行印</label>
+              <label style="display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VM銀行印" onchange="updateHankoLabel()"> VM 銀行印</label>
+              <label style="display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;font-size:13px;border-right:1px solid var(--border)"><input type="checkbox" class="hanko-cb" value="VI認印" onchange="updateHankoLabel()"> VI 認印</label>
+              <label style="display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;font-size:13px"><input type="checkbox" class="hanko-cb" value="VM認印" onchange="updateHankoLabel()"> VM 認印</label>
+            </div>
           </div>
         </div>
       </div>
       <div class="warn-box hidden" id="conflictWarn" style="margin-top:6px;margin-bottom:0">
-        <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+        <span aria-hidden="true">⚠</span>
         <span id="conflictMsg"></span>
       </div>
 
@@ -500,15 +515,15 @@ input, select, textarea { font-family: inherit; }
     </div>
 
     <div class="toggle-row">
-      <span><i class="ti ti-world" style="color:var(--accent)"></i> 全体公開</span>
+      <span><span aria-hidden="true">🌐</span> 全体公開</span>
       <label class="sw"><input type="checkbox" id="evPublic" checked><span class="sw-track"></span></label>
     </div>
 
     <div id="formError" style="display:none;background:var(--danger-light);color:var(--danger);border:1px solid #FCA5A5;border-radius:var(--radius-sm);padding:8px 10px;font-size:12px;margin-bottom:8px"></div>
     <div class="modal-footer">
-      <button class="btn-danger-ghost hidden" id="evDeleteBtn" onclick="deleteEvent()"><i class="ti ti-trash"></i> 削除</button>
+      <button class="btn-danger-ghost hidden" id="evDeleteBtn" onclick="deleteEvent()"><span aria-hidden="true">🗑</span> 削除</button>
       <button class="btn-ghost" onclick="closeEvModal()">キャンセル</button>
-      <button class="btn-save" onclick="saveEvent()"><i class="ti ti-check"></i> 保存</button>
+      <button class="btn-save" onclick="saveEvent()"><span aria-hidden="true">✓</span> 保存</button>
     </div>
   </div>
 </div>
@@ -516,10 +531,10 @@ input, select, textarea { font-family: inherit; }
 <!-- 予定詳細モーダル -->
 <div class="modal-bg hidden" id="detailModal">
   <div class="modal">
-    <div class="modal-title"><i class="ti ti-calendar-event"></i> 予定の詳細</div>
+    <div class="modal-title"><span aria-hidden="true">📅</span> 予定の詳細</div>
     <div id="detailContent"></div>
     <div class="modal-footer">
-      <button class="btn-ghost hidden" id="detailEditBtn" onclick="editFromDetail()"><i class="ti ti-edit"></i> 編集</button>
+      <button class="btn-ghost hidden" id="detailEditBtn" onclick="editFromDetail()"><span aria-hidden="true">✏</span> 編集</button>
       <button class="btn-ghost" onclick="closeDetailModal()">閉じる</button>
     </div>
   </div>
@@ -528,11 +543,11 @@ input, select, textarea { font-family: inherit; }
 <!-- 通知設定モーダル -->
 <div class="modal-bg hidden" id="settingsModal">
   <div class="modal">
-    <div class="modal-title"><i class="ti ti-bell"></i> 通知設定</div>
+    <div class="modal-title">🔔 通知・リマインド設定</div>
     <div class="settings-section">
       <h4>リマインド通知</h4>
       <div class="toggle-row">
-        <span><i class="ti ti-bell" style="color:var(--accent)"></i> 通知を有効にする</span>
+        <span><span aria-hidden="true">🔔</span> 通知を有効にする</span>
         <label class="sw"><input type="checkbox" id="notifyEnabled" onchange="onNotifyToggle()"><span class="sw-track"></span></label>
       </div>
       <div id="notifyOptions">
@@ -549,7 +564,7 @@ input, select, textarea { font-family: inherit; }
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeSettings()">キャンセル</button>
-      <button class="btn-save" onclick="saveSettings()"><i class="ti ti-check"></i> 保存</button>
+      <button class="btn-save" onclick="saveSettings()"><span aria-hidden="true">✓</span> 保存</button>
     </div>
   </div>
 </div>
@@ -557,13 +572,13 @@ input, select, textarea { font-family: inherit; }
 <!-- 管理者パネルモーダル -->
 <div class="modal-bg hidden" id="adminModal">
   <div class="modal" style="max-width:520px">
-    <div class="modal-title"><i class="ti ti-users"></i> ユーザー管理</div>
+    <div class="modal-title">⚙ 設定</div>
     <div class="admin-panel">
       <h4>登録ユーザー一覧</h4>
       <div class="user-list" id="adminUserList"></div>
 
       <div class="add-user-form">
-        <h5><i class="ti ti-user-plus"></i> 新しいユーザーを追加</h5>
+        <h5><span aria-hidden="true">👤+</span> 新しいユーザーを追加</h5>
         <div class="form-row">
           <input type="text" id="newName" placeholder="氏名（例: 山田 太郎）">
           <select id="newDept">
@@ -589,16 +604,16 @@ input, select, textarea { font-family: inherit; }
             <input type="checkbox" id="newIsAdmin"> 管理者権限を付与
           </label>
         </div>
-        <button class="btn-save" style="width:100%" onclick="addUser()"><i class="ti ti-user-plus"></i> ユーザーを追加</button>
+        <button class="btn-save" style="width:100%" onclick="addUser()"><span aria-hidden="true">👤+</span> ユーザーを追加</button>
         <div style="font-size:11px;color:var(--text2);margin-top:6px">※ 追加後、ユーザーに初期パスワードを伝えてください。本人がログイン後にパスワードを変更できます。</div>
       </div>
     </div>
     <div class="add-user-form" style="margin-top:16px">
-      <h5><i class="ti ti-car"></i> 社用車の管理</h5>
+      <h5><span aria-hidden="true">🚗</span> 社用車の管理</h5>
       <div id="carAdminList" style="margin-bottom:8px"></div>
       <div style="display:flex;gap:6px;margin-bottom:6px">
         <input type="text" id="newCarName" placeholder="車名（例: プリウス）" style="flex:1;padding:6px 8px;font-size:12px;border:1px solid var(--border2);border-radius:var(--radius-sm)">
-        <button class="btn-save" style="padding:6px 12px;font-size:12px" onclick="addCar()"><i class="ti ti-plus"></i> 追加</button>
+        <button class="btn-save" style="padding:6px 12px;font-size:12px" onclick="addCar()"><span>＋</span> 追加</button>
       </div>
       <div style="font-size:11px;color:var(--text2)">※ 変更はブラウザに保存されます</div>
     </div>
@@ -640,13 +655,12 @@ const CAT = {
   hanko:   { label:'印鑑',       cls:'cat-hanko',   dot:'#BE123C' },
 };
 
-// 社用車はメモリで管理
-function loadCars() { return null; }
-function saveCars(cars) {
-  // メモリのみ
-}
-
-let CAR_LIST = loadCars() || [
+// リソースはSupabase DBから読み込む
+let ROOMS = [
+  { id:'ROOM1', label:'ROOM1', type:'room' },
+  { id:'ROOM2', label:'ROOM2', type:'room' },
+];
+let CAR_LIST = [
   { id:'CAR1', label:'CAR1' },
   { id:'CAR2', label:'CAR2' },
   { id:'CAR3', label:'CAR3' },
@@ -654,13 +668,7 @@ let CAR_LIST = loadCars() || [
   { id:'CAR5', label:'CAR5' },
   { id:'CAR6', label:'CAR6' },
 ];
-
-const ROOMS = [
-  { id:'ROOM1', label:'ROOM1', type:'room', icon:'ti-door' },
-  { id:'ROOM2', label:'ROOM2', type:'room', icon:'ti-door' },
-];
-
-const HANKOS = [
+let HANKOS = [
   { id:'VI実印',   label:'VI 実印',   type:'hanko' },
   { id:'VI銀行印', label:'VI 銀行印', type:'hanko' },
   { id:'VI認印',   label:'VI 認印',   type:'hanko' },
@@ -669,13 +677,26 @@ const HANKOS = [
   { id:'VM認印',   label:'VM 認印',   type:'hanko' },
 ];
 
+async function loadResources() {
+  var result = await sb.from('resources').select('*').order('sort_order');
+  if (result.error || !result.data) return;
+  ROOMS = result.data.filter(function(r){ return r.type === 'room'; })
+    .map(function(r){ return { id:r.id, label:r.label, type:'room' }; });
+  CAR_LIST = result.data.filter(function(r){ return r.type === 'car'; })
+    .map(function(r){ return { id:r.id, label:r.label }; });
+  HANKOS = result.data.filter(function(r){ return r.type === 'hanko'; })
+    .map(function(r){ return { id:r.id, label:r.label, type:'hanko' }; });
+}
+
 function getResources() {
   return [
     ...ROOMS,
-    ...CAR_LIST.map(c => ({ id:c.id, label:c.label, type:'car', icon:'ti-car' })),
-    ...HANKOS.map(h => ({ ...h, icon:'ti-pencil' })),
+    ...CAR_LIST.map(function(c){ return { id:c.id, label:c.label, type:'car' }; }),
+    ...HANKOS.map(function(h){ return { id:h.id, label:h.label, type:'hanko' }; }),
   ];
 }
+
+function saveCars(cars) { /* DBで管理 */ }
 
 // ─── Toast ───
 function showFormError(msg) {
@@ -700,10 +721,16 @@ let calView = 'month'; // 'month' | 'week' | '3day' | 'day'
 
 function setCalView(v) {
   calView = v;
-  ['month','week','3day','day'].forEach(function(t) {
-    var el = document.getElementById('tab' + (t==='month'?'Month':t==='week'?'Week':t==='3day'?'3day':'Day'));
+  var tabMap = { all:'All', month:'Month', week:'Week', '3day':'3day', day:'Day' };
+  ['all','month','week','3day','day'].forEach(function(t) {
+    var el = document.getElementById('tab' + tabMap[t]);
     if (el) el.classList.toggle('active', t === v);
   });
+  // ユーザーフィルターは全体ビューのみ表示
+  var uf = document.getElementById('userFilter');
+  var ufl = document.getElementById('userFilterLabel');
+  if (uf) uf.style.display = v === 'all' ? '' : 'none';
+  if (ufl) ufl.style.display = v === 'all' ? '' : 'none';
   renderCal();
 }
 
@@ -746,9 +773,9 @@ function renderAttendeePanel() {
     var isChecked = selectedIds.includes(p.id);
     html += '<div class="attendee-row" data-id="' + p.id + '" data-name="' + p.name + '" data-color="' + p.color + '" onclick="toggleAttendeeById(this)">';
     html += '<input type="checkbox"' + (isChecked ? ' checked' : '') + ' onclick="event.stopPropagation()">';
-    html += '<div class="avatar" style="width:22px;height:22px;font-size:10px;background:' + p.color + '33;color:' + p.color + '">' + p.name.slice(0,1) + '</div>';
-    html += '<span>' + p.name + '</span>';
-    html += '<span style="font-size:11px;color:var(--text3);margin-left:auto">' + p.dept + '</span>';
+    html += '<div class="avatar" style="width:22px;height:22px;font-size:10px;flex-shrink:0;background:' + p.color + '33;color:' + p.color + '">' + p.name.slice(0,1) + '</div>';
+    html += '<span class="attendee-name">' + p.name + '</span>';
+    html += '<span class="attendee-dept">' + p.dept + '</span>';
     html += '</div>';
   });
   panel.innerHTML = html;
@@ -793,6 +820,101 @@ function removeAttendee(id) {
 }
 
 // ─── 表示フィルタ（部署カレンダー対応）───
+
+
+// ─── 全体ビュー（人軸×日付グリッド）───
+function renderAllView() {
+  var grid = document.getElementById('calGrid');
+  grid.style.display = 'block';
+
+  // 表示期間（今週月〜日）
+  var start = new Date(curDate);
+  start.setDate(start.getDate() - start.getDay() + 1);
+  var days = [];
+  for (var i = 0; i < 7; i++) {
+    var d = new Date(start); d.setDate(start.getDate() + i); days.push(d);
+  }
+  document.getElementById('calTitle').textContent =
+    (start.getMonth()+1) + '/' + start.getDate() + '（月）〜' +
+    (days[6].getMonth()+1) + '/' + days[6].getDate() + '（日）';
+
+  var evs = getVisibleEvents();
+  var today = new Date();
+  var DOW = ['日','月','火','水','木','金','土'];
+
+  // ユーザーフィルター更新
+  var ufSel = document.getElementById('userFilter');
+  var selectedUid = ufSel ? ufSel.value : '';
+  if (ufSel && allProfiles.length > 0 && ufSel.options.length <= 1) {
+    ufSel.innerHTML = '<option value="">全員</option>' +
+      allProfiles.map(function(p){ return '<option value="' + p.id + '">' + p.name + '</option>'; }).join('');
+    if (selectedUid) ufSel.value = selectedUid;
+  }
+
+  var users = allProfiles;
+  if (selectedUid) users = users.filter(function(p){ return p.id === selectedUid; });
+
+  // ヘッダー行
+  var html = '<div class="grid-view"><table class="grid-table"><thead><tr>';
+  html += '<th style="min-width:120px">氏名 / 部署</th>';
+  days.forEach(function(d) {
+    var isToday = d.toDateString() === today.toDateString();
+    var dow = DOW[d.getDay()];
+    var color = d.getDay()===0?'#EF4444':d.getDay()===6?'var(--accent)':'';
+    html += '<th style="' + (isToday?'background:var(--accent-light);':'') + '">';
+    html += '<span style="' + (color?'color:'+color:'') + '">' + (d.getMonth()+1) + '/' + d.getDate() + '（' + dow + '）</span></th>';
+  });
+  html += '</tr></thead><tbody>';
+
+  // ユーザー行 → 部署カレンダー行 → 次のユーザー…
+  users.forEach(function(user) {
+    // ユーザー行
+    html += '<tr style="background:var(--surface)">';
+    html += '<td style="background:var(--surface2)">';
+    html += '<div style="display:flex;align-items:center;gap:5px">';
+    html += '<div class="avatar" style="width:20px;height:20px;font-size:9px;flex-shrink:0;background:' + user.color + '33;color:' + user.color + '">' + user.name.slice(0,1) + '</div>';
+    html += '<div><div class="grid-user-name">' + user.name + '</div><div class="grid-user-dept">' + user.dept + '</div></div></div></td>';
+    days.forEach(function(d) {
+      var ds = fmtDate(d);
+      var isToday = d.toDateString() === today.toDateString();
+      var dayEvs = evs.filter(function(e){ return e.date === ds && e.user_id === user.id && (e.calendar_type === 'personal' || !e.calendar_type); });
+      html += '<td' + (isToday?' class="grid-today"':'') + ' data-date="' + ds + '" onclick="openAddModalFromSlot(this)" style="cursor:pointer;min-height:48px">';
+      dayEvs.forEach(function(e) {
+        var cc = CAT[e.category] || CAT.deal;
+        html += '<div class="event-pill ' + cc.cls + '" style="margin-bottom:2px" data-evid="' + e.id + '" onclick="event.stopPropagation();showDetailById(this)">';
+        if (!e.is_public) html += '🔒';
+        html += (e.start_time?e.start_time.slice(0,5)+' ':'') + e.title + '</div>';
+      });
+      html += '</td>';
+    });
+    html += '</tr>';
+
+    // 部署カレンダー行（自分の行の直下のみ表示）
+    var deptKey = 'dept_' + user.dept;
+    var deptEvs = allEvents.filter(function(e){ return e.calendar_type === deptKey; });
+    if (user.id === currentUser.id) { // 自分の行のみ
+      html += '<tr style="background:var(--surface2)">';
+      html += '<td style="background:#F0F4FF;padding-left:20px">';
+      html += '<div style="font-size:11px;font-weight:500;color:var(--accent)">🏢 ' + user.dept + 'カレンダー</div></td>';
+      days.forEach(function(d) {
+        var ds = fmtDate(d);
+        var isToday = d.toDateString() === today.toDateString();
+        var dayDeptEvs = deptEvs.filter(function(e){ return e.date === ds; });
+        html += '<td style="background:#F8FAFF' + (isToday?';outline:2px solid var(--accent-light)':'') + '">';
+        dayDeptEvs.forEach(function(e) {
+          var cc = CAT[e.category] || CAT.deal;
+          html += '<div class="event-pill ' + cc.cls + '" style="margin-bottom:2px" data-evid="' + e.id + '" onclick="showDetailById(this)">';
+          html += (e.start_time?e.start_time.slice(0,5)+' ':'') + e.title + '</div>';
+        });
+        html += '</td>';
+      });
+      html += '</tr>';
+    }
+  });
+
+  html += '</tbody></table></div>';
+  grid.innerHTML = html;
+}
 
 // ─── タイムラインビュー（週・3日・日）───
 function renderTimelineView() {
@@ -972,7 +1094,7 @@ async function loadUserProfile(user) {
   av.style.background = data.color + '33';
   av.style.color = data.color;
   document.getElementById('headerName').textContent = data.name;
-  if (data.is_admin) show('adminBtn');
+  // 管理はadmin.htmlで行う
 
   // 通知設定読み込み
   notifyEnabled = data.notify_enabled;
@@ -1007,7 +1129,7 @@ async function doLogout() {
 
 // ─── データ読み込み ───
 async function loadAll() {
-  await Promise.all([loadProfiles(), loadEvents()]);
+  await Promise.all([loadProfiles(), loadEvents(), loadResources()]);
   renderFilterBar();
   renderCal();
   initResourcePanel();
@@ -1031,23 +1153,33 @@ function getProfile(userId) {
 function getVisibleEvents() {
   var cat = document.getElementById('catFilter').value;
   return allEvents.filter(function(e) {
-    var owner = getProfile(e.user_id);
     var calType = e.calendar_type || 'personal';
     var attendees = e.attendee_ids || [];
 
+    // リソースビュー
+    if (viewMode === 'resource_room') {
+      return e.category === 'room' || (e.room && ['ROOM1','ROOM2'].includes(e.room));
+    }
+    if (viewMode === 'resource_car') {
+      return e.category === 'car' || (e.room && e.room.startsWith('CAR'));
+    }
+    if (viewMode === 'resource_hanko') {
+      return e.category === 'hanko';
+    }
+
     if (viewMode === 'mine') {
-      // 自分が作った or 参加者として招待された個人予定
-      var isMine = e.user_id === currentUser.id && calType === 'personal';
+      var isMine = e.user_id === currentUser.id;
       var isInvited = attendees.includes(currentUser.id);
       if (!isMine && !isInvited) return false;
+      // 他人の予定で参加者の場合は公開予定のみ
+      if (!isMine && isInvited && !e.is_public) return false;
     } else if (viewMode === 'all') {
-      // 全員: 公開の個人予定 + 全部署カレンダー
       if (calType === 'personal') {
         if (e.user_id !== currentUser.id && !e.is_public) return false;
       }
-      // dept_XXX は常に表示（全員向け）
+    } else if (viewMode.startsWith('resource_')) {
+      return false;
     } else {
-      // 部署ビュー: その部署のカレンダー予定のみ
       var targetDept = 'dept_' + viewMode;
       if (calType !== targetDept) return false;
     }
@@ -1073,7 +1205,7 @@ function renderFilterBar() {
   const allActive = viewMode === 'all' ? ' active' : '';
   const mineActive = viewMode === 'mine' ? ' active' : '';
   let html = '<div class="tog-group">';
-  html += '<button class="tog' + allActive + '" onclick="setView(&quot;all&quot;)">全員</button>';
+  html += '<button class="tog' + allActive + '" onclick="setView(&quot;all&quot;)">全体公開</button>';
   html += '<button class="tog' + mineActive + '" onclick="setView(&quot;mine&quot;)">自分</button>';
   html += '</div>';
   html += '<span class="filter-label" style="margin-left:4px">部署</span>';
@@ -1084,13 +1216,24 @@ function renderFilterBar() {
     const activeStyle = isActive ? 'background:' + col + ';color:#fff;border-color:transparent;' : '';
     html += '<button class="dept-tog' + activeClass + '" style="' + activeStyle + '" onclick="setView(this.dataset.dept)" data-dept="' + dept + '">' + dept + '</button>';
   });
+  // リソースタブ
+  html += '<span class="filter-label" style="margin-left:8px">|</span>';
+  [['resource_room','🚪 応接'],['resource_car','🚗 社用車'],['resource_hanko','🔴 印鑑']].forEach(function(r) {
+    var isActive = viewMode === r[0];
+    html += '<button class="dept-tog' + (isActive?' active':'') + '" style="' + (isActive?'background:#EA580C;color:#fff;border-color:transparent;':'') + '" onclick="setView(this.dataset.dept)" data-dept="' + r[0] + '">' + r[1] + '</button>';
+  });
   bar.innerHTML = html;
 }
 
 function setView(v) {
   viewMode = v;
   renderFilterBar();
-  renderCal();
+  // 自分タブでは一覧表示を非表示
+  var tabAll = document.getElementById('tabAll');
+  if (tabAll) tabAll.style.display = v === 'mine' ? 'none' : '';
+  // 自分タブで一覧表示中なら月に切り替え
+  if (v === 'mine' && calView === 'all') setCalView('month');
+  else renderCal();
 }
 
 // ─── カレンダー描画 ───
@@ -1098,6 +1241,7 @@ function moveMonth(d) { curDate.setDate(1); curDate.setMonth(curDate.getMonth() 
 function goToday() { curDate = new Date(); renderCal(); renderRoom(); }
 
 function renderCal() {
+  if (calView === 'all') { renderAllView(); return; }
   if (calView !== 'month') { renderTimelineView(); return; }
   const y = curDate.getFullYear(), m = curDate.getMonth();
   document.getElementById('calTitle').textContent = `${y}年 ${m+1}月`;
@@ -1140,7 +1284,7 @@ function makeDayCell(dt, evs, other, isToday) {
   dayEvs.slice(0, 3).forEach(e => {
     const pill = document.createElement('div');
     pill.className = `event-pill ${CAT[e.category]?.cls || 'cat-meet'}`;
-    if (!e.is_public) pill.innerHTML = `<i class="ti ti-lock" style="font-size:9px;flex-shrink:0"></i>`;
+    if (!e.is_public) pill.innerHTML = `<span aria-hidden="true">🔒</span>`;
     const txt = document.createElement('span'); txt.textContent = (e.room ? `[${e.room}] ` : '') + e.title;
     pill.appendChild(txt);
     pill.onclick = ev => { ev.stopPropagation(); showDetail(e.id); };
@@ -1234,7 +1378,12 @@ function switchRoom(r) {
 function renderRoom() {
   var ds = fmtDate(resourceDate);
   var resEvs = allEvents
-    .filter(function(e){ return ['room','car','hanko'].includes(e.category) && e.room === activeRoom && e.date === ds; })
+    .filter(function(e){
+      if (e.date !== ds) return false;
+      // room/car/hankoカテゴリ or roomフィールドにリソースIDが入っているもの
+      var matchRoom = e.room === activeRoom;
+      return matchRoom;
+    })
     .sort(function(a,b){ return a.start_time.localeCompare(b.start_time); });
   var list = document.getElementById('roomList');
   var res = getResources().find(function(r){ return r.id === activeRoom; });
@@ -1243,7 +1392,7 @@ function renderRoom() {
   if (!resEvs.length) {
     html = '<div class="room-empty" style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px">' +
       '<span>この日の予約はありません</span>' +
-      '<button class="hdr-btn accent" style="font-size:11px;height:28px" data-rid="' + activeRoom + '" data-cat="' + cat + '" onclick="openResModalByBtn(this)"><i class="ti ti-plus"></i> 予約する</button></div>';
+      '<button class="hdr-btn accent" style="font-size:11px;height:28px" data-rid="' + activeRoom + '" data-cat="' + cat + '" onclick="openResModalByBtn(this)"><span>＋</span> 予約する</button></div>';
   } else {
     resEvs.forEach(function(e) {
       var p = getProfile(e.user_id);
@@ -1256,7 +1405,7 @@ function renderRoom() {
     });
     html += '<div style="padding:6px 14px;border-top:1px solid var(--border)">' +
       '<button class="hdr-btn accent" style="font-size:11px;height:28px;width:100%;justify-content:center" data-rid="' + activeRoom + '" data-cat="' + cat + '" onclick="openResModalByBtn(this)">' +
-      '<i class="ti ti-plus"></i> この日に予約を追加</button></div>';
+      '<span>＋</span> この日に予約を追加</button></div>';
   }
   list.innerHTML = html;
 }
@@ -1412,7 +1561,7 @@ function updateHankoLabel() {
   if (!label) return;
   if (checked.length === 0) {
     label.textContent = '使用しない';
-    label.style.color = 'var(--text3)';
+    label.style.color = 'var(--text)';
   } else {
     label.textContent = checked.map(function(c){ return c.value; }).join('、');
     label.style.color = 'var(--text)';
@@ -1596,28 +1745,32 @@ async function deleteEvent() {
 
 // ─── 詳細モーダル ───
 function showDetail(id) {
-  const e = allEvents.find(ev => ev.id === id);
+  var e = allEvents.find(function(ev){ return ev.id === id; });
   if (!e) return;
   detailEventId = id;
-  const owner = getProfile(e.user_id);
-  const cc = CAT[e.category] || CAT.meet;
-  const isMine = e.user_id === currentUser.id;
-  const d = document.getElementById('detailContent');
-  d.innerHTML = `
-    <div class="detail-header">
-      <div class="detail-cat-dot" style="background:${cc.dot}"></div>
-      <div class="detail-title">${e.room ? `[${e.room}] ` : ''}${e.title}</div>
-    </div>
-    <div class="detail-meta">
-      <div><i class="ti ti-tag"></i><span class="badge ${cc.cls}">${cc.label}</span>${!e.is_public ? ' <span class="badge" style="background:#F5F3FF;color:#6D28D9"><i class="ti ti-lock" style="font-size:10px"></i> 非公開</span>' : ''}</div>
-      <div><i class="ti ti-calendar"></i>${e.date} ${e.start_time.slice(0,5)}〜${e.end_time.slice(0,5)}</div>
-      ${e.room ? `<div><i class="ti ti-door"></i>${e.room}</div>` : ''}
-      <div><i class="ti ti-user"></i>${owner.name}（${owner.dept}）</div>
-    </div>
-    ${e.note ? `<div class="detail-note">${e.note}</div>` : ''}`;
-  document.getElementById('detailEditBtn').classList.toggle('hidden', !isMine);
+  var isMine = e.user_id === currentUser.id;
+  // 自分の予定は直接編集画面を開く
+  if (isMine) {
+    editFromDetail();
+    return;
+  }
+  // 他人の予定は詳細表示のみ
+  var owner = getProfile(e.user_id);
+  var cc = CAT[e.category] || CAT.deal;
+  var d = document.getElementById('detailContent');
+  d.innerHTML =
+    '<div class="detail-header"><div class="detail-cat-dot" style="background:' + cc.dot + '"></div>' +
+    '<div class="detail-title">' + (e.room ? '[' + e.room + '] ' : '') + e.title + '</div></div>' +
+    '<div class="detail-meta">' +
+    '<div><span class="badge ' + cc.cls + '">' + cc.label + '</span>' + (!e.is_public ? ' 🔒' : '') + '</div>' +
+    '<div>📅 ' + e.date + ' ' + e.start_time.slice(0,5) + '〜' + e.end_time.slice(0,5) + '</div>' +
+    (e.room ? '<div>🚪 ' + e.room + '</div>' : '') +
+    '<div>👤 ' + owner.name + '（' + owner.dept + '）</div></div>' +
+    (e.note ? '<div class="detail-note">' + e.note + '</div>' : '');
+  document.getElementById('detailEditBtn').classList.add('hidden');
   show('detailModal');
 }
+
 
 function closeDetailModal() { hide('detailModal'); }
 
@@ -1749,8 +1902,8 @@ function showNotifPopup(e, mins) {
   const popup = document.createElement('div');
   popup.className = 'notif-popup';
   popup.innerHTML = `
-    <button class="notif-popup-close" onclick="this.parentElement.remove()"><i class="ti ti-x"></i></button>
-    <div class="notif-popup-title"><i class="ti ti-bell"></i> ${label}です</div>
+    <button class="notif-popup-close" onclick="this.parentElement.remove()"><span aria-hidden="true">✕</span></button>
+    <div class="notif-popup-title"><span aria-hidden="true">🔔</span> ${label}です</div>
     <div class="notif-popup-body">${e.title}<br><span style="color:var(--text3)">${e.start_time.slice(0,5)}〜${e.end_time.slice(0,5)}</span></div>`;
   document.body.appendChild(popup);
   setTimeout(() => popup.remove(), 10000);
@@ -1783,7 +1936,7 @@ function renderCarAdmin() {
     html += '<div style="display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--border)">';
     html += '<span style="flex:1;font-size:12px">' + c.label + '</span>';
     html += '<input type="text" value="' + c.label + '" data-idx="' + i + '" style="width:120px;padding:3px 6px;font-size:11px;border:1px solid var(--border2);border-radius:4px" onchange="renameCarByEl(this)">';
-    html += '<button data-idx="' + i + '" onclick="removeCarByEl(this)" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:14px"><i class="ti ti-trash"></i></button>';
+    html += '<button data-idx="' + i + '" onclick="removeCarByEl(this)" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:14px"><span aria-hidden="true">🗑</span></button>';
     html += '</div>';
   });
   list.innerHTML = html;
@@ -1842,7 +1995,7 @@ function renderAdminUsers() {
     html += '<div class="user-info"><div class="user-name">' + p.name + '</div><div class="user-dept">' + p.dept + '</div></div>';
     html += '<span class="user-badge ' + (p.is_admin ? 'badge-admin' : 'badge-user') + '">' + (p.is_admin ? '管理者' : 'メンバー') + '</span>';
     if (!isSelf) {
-      html += '<button data-uid="' + p.id + '" onclick="deleteUserById(this)" style="background:none;border:none;color:var(--danger);cursor:pointer;padding:4px;margin-left:4px"><i class="ti ti-trash" style="font-size:15px" aria-hidden="true"></i></button>';
+      html += '<button data-uid="' + p.id + '" onclick="deleteUserById(this)" style="background:none;border:none;color:var(--danger);cursor:pointer;padding:4px;margin-left:4px"><span aria-hidden="true">🗑</span></button>';
     }
     html += '</div>';
   });
@@ -1902,17 +2055,7 @@ function hide(id) { document.getElementById(id).classList.add('hidden'); }
 // ─── 起動 ───
 init();
 
-// ─── ヘッダーボタン（onclick属性を使わない安全な方式）───
-document.addEventListener('DOMContentLoaded', function() {
-  var nb = document.getElementById('notifyBtn');
-  var ab = document.getElementById('adminBtn');
-  var ae = document.getElementById('addEvBtn');
-  var lb = document.getElementById('logoutBtn');
-  if (nb) nb.addEventListener('click', function(){ openSettings(); });
-  if (ab) ab.addEventListener('click', function(){ openAdmin(); });
-  if (ae) ae.addEventListener('click', function(){ openAddModal(); });
-  if (lb) lb.addEventListener('click', function(){ doLogout(); });
-});
+// ─── ヘッダーボタン: onclick属性で直接定義 ───
 </script>
 </body>
 </html>
