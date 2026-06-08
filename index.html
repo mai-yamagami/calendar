@@ -317,6 +317,7 @@ input, select, textarea { font-family: inherit; }
       <span id="headerName" style="display:none" class="full"></span>
     </div>
     <button class="hdr-btn accent" id="addEvBtn" onclick="openAddModal()">＋ 予定追加</button>
+    <button class="hdr-btn" id="pwBtn" onclick="openPasswordModal()">🔑</button>
     <button class="hdr-btn" id="logoutBtn" onclick="doLogout()">⏻ ログアウト</button>
   </div>
 
@@ -524,6 +525,26 @@ input, select, textarea { font-family: inherit; }
       <button class="btn-danger-ghost hidden" id="evDeleteBtn" onclick="deleteEvent()"><span aria-hidden="true">🗑</span> 削除</button>
       <button class="btn-ghost" onclick="closeEvModal()">キャンセル</button>
       <button class="btn-save" onclick="saveEvent()"><span aria-hidden="true">✓</span> 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- パスワード変更モーダル -->
+<div class="modal-bg hidden" id="passwordModal">
+  <div class="modal" style="max-width:360px">
+    <div class="modal-title">🔑 パスワード変更</div>
+    <div class="mfield">
+      <label>新しいパスワード（6文字以上）</label>
+      <input type="password" id="newPassword" placeholder="新しいパスワード">
+    </div>
+    <div class="mfield">
+      <label>確認（もう一度入力）</label>
+      <input type="password" id="newPassword2" placeholder="もう一度入力">
+    </div>
+    <div id="pwError" style="color:var(--danger);font-size:12px;min-height:18px;margin-bottom:8px"></div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closePasswordModal()">キャンセル</button>
+      <button class="btn-save" onclick="changePassword()">変更する</button>
     </div>
   </div>
 </div>
@@ -1130,6 +1151,27 @@ async function doLogin() {
   if (error) errEl.textContent = 'メールアドレスまたはパスワードが違います';
 }
 document.getElementById('loginPass')?.addEventListener('keydown', e => { if (e.key==='Enter') doLogin(); });
+
+function openPasswordModal() {
+  document.getElementById('newPassword').value = '';
+  document.getElementById('newPassword2').value = '';
+  document.getElementById('pwError').textContent = '';
+  show('passwordModal');
+}
+
+function closePasswordModal() { hide('passwordModal'); }
+
+async function changePassword() {
+  var p1 = document.getElementById('newPassword').value;
+  var p2 = document.getElementById('newPassword2').value;
+  var errEl = document.getElementById('pwError');
+  if (p1.length < 6) { errEl.textContent = '6文字以上で入力してください'; return; }
+  if (p1 !== p2) { errEl.textContent = 'パスワードが一致しません'; return; }
+  var result = await sb.auth.updateUser({ password: p1 });
+  if (result.error) { errEl.textContent = '変更に失敗しました: ' + result.error.message; return; }
+  toast('パスワードを変更しました', 'success');
+  closePasswordModal();
+}
 
 async function doLogout() {
   await sb.auth.signOut();
