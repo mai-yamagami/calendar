@@ -827,9 +827,11 @@ function renderAllView() {
   var grid = document.getElementById('calGrid');
   grid.style.display = 'block';
 
-  // 表示期間（今週月〜日）
-  var startBase = new Date(curDate);
-  startBase.setDate(startBase.getDate() - startBase.getDay() + 1);
+  // 表示期間（curDateを含む週の月曜〜日曜）
+  var startBase = new Date(curDate.getFullYear(), curDate.getMonth(), curDate.getDate());
+  var dow = startBase.getDay();
+  var diff = dow === 0 ? -6 : 1 - dow; // 月曜日に調整
+  startBase.setDate(startBase.getDate() + diff);
   var days = [];
   for (var i = 0; i < 7; i++) {
     var d = new Date(startBase.getFullYear(), startBase.getMonth(), startBase.getDate() + i);
@@ -1245,10 +1247,13 @@ function setView(v) {
 function moveMonth(d) { curDate.setDate(1); curDate.setMonth(curDate.getMonth() + d); renderCal(); renderRoom(); }
 
 function moveCalendar(d) {
-  if (calView === 'month' || calView === 'all') {
+  if (calView === 'month') {
     // 月単位で移動
     curDate.setDate(1);
     curDate.setMonth(curDate.getMonth() + d);
+  } else if (calView === 'all') {
+    // 一覧表示は週単位で移動
+    curDate = new Date(curDate.getFullYear(), curDate.getMonth(), curDate.getDate() + (d * 7));
   } else if (calView === 'week') {
     // 週単位で移動
     curDate.setDate(curDate.getDate() + (d * 7));
