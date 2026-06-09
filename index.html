@@ -312,12 +312,12 @@ input, select, textarea { font-family: inherit; }
       <span aria-hidden="true">📅</span>
       <span class="full">社内カレンダー</span>
     </div>
-    <div class="user-chip" style="cursor:pointer" onclick="openProfile()">
+    <div class="user-chip" style="cursor:pointer" id="profileBtn">
       <div class="avatar" id="headerAvatar"></div>
       <span id="headerName" style="display:none" class="full"></span>
     </div>
     <button class="hdr-btn accent" id="addEvBtn" onclick="openAddModal()">＋ 予定追加</button>
-    <button class="hdr-btn" id="pwBtn" onclick="openPasswordModal()">パスワード変更</button>
+    <button class="hdr-btn" id="pwBtn" id="pwChangeBtn">パスワード変更</button>
     <button class="hdr-btn" id="logoutBtn" onclick="doLogout()">⏻ ログアウト</button>
   </div>
 
@@ -535,7 +535,7 @@ input, select, textarea { font-family: inherit; }
     <div class="modal-title">👤 マイプロフィール</div>
     <div id="profileContent"></div>
     <div class="modal-footer">
-      <button class="btn-ghost" onclick="hide('profileModal')">閉じる</button>
+      <button class="btn-ghost" id="profileCloseBtn">閉じる</button>
     </div>
   </div>
 </div>
@@ -554,8 +554,8 @@ input, select, textarea { font-family: inherit; }
     </div>
     <div id="pwError" style="color:var(--danger);font-size:12px;min-height:18px;margin-bottom:8px"></div>
     <div class="modal-footer">
-      <button class="btn-ghost" onclick="closePasswordModal()">キャンセル</button>
-      <button class="btn-save" onclick="changePassword()">変更する</button>
+      <button class="btn-ghost" id="pwCancelBtn">キャンセル</button>
+      <button class="btn-save" id="pwSaveBtn">変更する</button>
     </div>
   </div>
 </div>
@@ -1145,6 +1145,7 @@ async function loadUserProfile(user) {
   hide('loader'); hide('loginScreen'); show('mainScreen');
   await loadAll();
   buildCalTypeOptions();
+  setupHeaderButtons();
   startNotifyChecker();
 }
 
