@@ -129,6 +129,8 @@ input, select, textarea { font-family: inherit; }
 
 /* ─── Room Panel ─── */
 .room-panel { margin: 0 16px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.room-list { overflow-x: auto; }
+.room-row { min-width: 500px; }
 .room-panel-header { padding: 10px 14px; font-size: 13px; font-weight: 500; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; color: var(--text2); flex-wrap: wrap; }
 .room-date-nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .room-date-nav button { height: 24px; width: 24px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: transparent; color: var(--text2); font-size: 11px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -267,6 +269,12 @@ input, select, textarea { font-family: inherit; }
   .event-pill { font-size: 9px; padding: 1px 4px; }
   .header-logo span.full { display: none; }
   .filters .filter-label { display: none; }
+  .room-row { min-width: 400px; }
+}
+@media (max-width: 400px) {
+  .event-pill { display: none; }
+  .cal-day.has-events .day-num { position: relative; }
+  .cal-day.has-events .day-num::after { content:''; position: absolute; width: 6px; height: 6px; background: var(--accent); border-radius: 50%; bottom: -4px; left: 50%; transform: translateX(-50%); cursor:pointer; }
 }
 @media (max-width: 400px) {
   .event-pill { display: none; }
@@ -323,6 +331,16 @@ input, select, textarea { font-family: inherit; }
 
   <div class="filters" id="viewFilterBar"></div>
   <div class="filters" style="padding-top:4px;padding-bottom:4px">
+    <span class="filter-label" id="userFilterLabel" style="display:none">部署</span>
+    <select id="deptFilterAll" onchange="renderCal()" style="display:none">
+      <option value="">全部署</option>
+      <option>営業部</option>
+      <option>経理部</option>
+      <option>営業事務部</option>
+      <option>管理部</option>
+      <option>経営戦略部</option>
+      <option>その他</option>
+    </select>
     <span class="filter-label" id="userFilterLabel" style="display:none">ユーザー</span>
     <select id="userFilter" onchange="renderCal()" style="display:none">
       <option value="">全員</option>
@@ -362,9 +380,11 @@ input, select, textarea { font-family: inherit; }
     <div class="room-panel-header">
       <span aria-hidden="true">🏢</span> リソース予約状況
       <div class="room-date-nav">
+        <button onclick="moveResourceDate(-7)"><span>≪</span></button>
         <button onclick="moveResourceDate(-1)"><span aria-hidden="true">◀</span></button>
-        <span class="room-date-label" id="resourceDateLabel"></span>
+        <input type="date" id="resourceDatePicker" onchange="onResourceDatePick()" style="padding:2px 6px;font-size:12px;border:1px solid var(--border2);border-radius:4px;background:var(--surface);color:var(--text)">
         <button onclick="moveResourceDate(1)"><span aria-hidden="true">▶</span></button>
+        <button onclick="moveResourceDate(7)"><span>≫</span></button>
         <button class="hdr-btn" style="height:24px;font-size:11px;padding:0 8px" onclick="goResourceToday()">今日</button>
       </div>
     </div>
@@ -407,7 +427,7 @@ input, select, textarea { font-family: inherit; }
     </div>
       <div class="mfield" id="startTimeWrap">
         <label>開始時間</label>
-        <input type="time" id="evStart" value="09:00" step="600" onchange="checkConflict()">
+        <input type="time" id="evStart" value="09:00" step="600" onchange="autoSetEndTime();checkConflict()">
       </div>
       <div class="mfield" id="endTimeWrap">
         <label>終了時間</label>
@@ -500,10 +520,12 @@ input, select, textarea { font-family: inherit; }
       <input type="date" id="evRepeatEnd">
     </div>
     <div class="mfield">
-      <label>投稿先カレンダー</label>
-      <select id="evCalType">
-        <option value="personal">📅 自分の個人カレンダー</option>
-      </select>
+      <label>投稿先カレンダー <span style="font-size:10px;color:var(--text3)">（複数選択可）</span></label>
+      <div id="calTypeList" style="display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface)">
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer">
+          <input type="checkbox" class="cal-type-cb" value="personal" checked> 📅 自分の個人カレンダー
+        </label>
+      </div>
     </div>
     <div class="mfield">
       <label>参加者 <span style="font-size:10px;color:var(--text3)">（任意・複数選択可）</span></label>
@@ -758,27 +780,33 @@ function setCalView(v) {
     var el = document.getElementById('tab' + tabMap[t]);
     if (el) el.classList.toggle('active', t === v);
   });
-  // ユーザーフィルターは全体ビューのみ表示
+  // ユーザー・部署フィルターは全体ビューのみ表示
   var uf = document.getElementById('userFilter');
   var ufl = document.getElementById('userFilterLabel');
+  var df = document.getElementById('deptFilterAll');
   if (uf) uf.style.display = v === 'all' ? '' : 'none';
   if (ufl) ufl.style.display = v === 'all' ? '' : 'none';
+  if (df) df.style.display = v === 'all' ? '' : 'none';
   renderCal();
 }
 
 // ─── 部署カレンダー用: 投稿先リスト生成 ───
 function buildCalTypeOptions() {
-  var sel = document.getElementById('evCalType');
-  if (!sel) return;
-  var html = '<option value="personal">📅 自分の個人カレンダー</option>';
+  var list = document.getElementById('calTypeList');
+  if (!list) return;
+  var html = '<label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" class="cal-type-cb" value="personal" checked> 📅 自分の個人カレンダー</label>';
   if (currentProfile) {
     DEPTS.forEach(function(dept) {
       if (dept === currentProfile.dept) {
-        html += '<option value="dept_' + dept + '">🏢 ' + dept + 'カレンダー</option>';
+        html += '<label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" class="cal-type-cb" value="dept_' + dept + '"> 🏢 ' + dept + 'カレンダー</label>';
       }
     });
   }
-  sel.innerHTML = html;
+  list.innerHTML = html;
+}
+
+function getSelectedCalTypes() {
+  return Array.from(document.querySelectorAll('.cal-type-cb:checked')).map(function(c){ return c.value; });
 }
 
 // ─── 参加者パネル ───
@@ -887,8 +915,18 @@ function renderAllView() {
     if (selectedUid) ufSel.value = selectedUid;
   }
 
+  var selectedDept = document.getElementById('deptFilterAll') ? document.getElementById('deptFilterAll').value : '';
   var users = allProfiles;
+  if (selectedDept) users = users.filter(function(p){ return p.dept === selectedDept; });
   if (selectedUid) users = users.filter(function(p){ return p.id === selectedUid; });
+  // ② 部署で絞り込み時は「自分→自分の部署カレンダー→同部署メンバー」の順に並べる
+  if (selectedDept) {
+    users.sort(function(a,b){
+      if (a.id === currentUser.id) return -1;
+      if (b.id === currentUser.id) return 1;
+      return a.name.localeCompare(b.name, 'ja');
+    });
+  }
 
   // ヘッダー行
   var html = '<div class="grid-view"><table class="grid-table"><thead><tr>';
@@ -1145,6 +1183,12 @@ async function loadUserProfile(user) {
   hide('loader'); hide('loginScreen'); show('mainScreen');
   await loadAll();
   buildCalTypeOptions();
+  // 投稿先チェックボックスをリセット（personalのみチェック）
+  setTimeout(function(){
+    document.querySelectorAll('.cal-type-cb').forEach(function(cb){
+      cb.checked = cb.value === 'personal';
+    });
+  }, 10);
   setupHeaderButtons();
   startNotifyChecker();
 }
@@ -1302,14 +1346,6 @@ function renderFilterBar() {
   html += '<button class="tog' + allActive + '" onclick="setView(&quot;all&quot;)">全体公開</button>';
   html += '<button class="tog' + mineActive + '" onclick="setView(&quot;mine&quot;)">自分</button>';
   html += '</div>';
-  html += '<span class="filter-label" style="margin-left:4px">部署</span>';
-  DEPTS.forEach(function(dept) {
-    const col = DEPT_COLORS[dept] || '#888';
-    const isActive = viewMode === dept;
-    const activeClass = isActive ? ' active' : '';
-    const activeStyle = isActive ? 'background:' + col + ';color:#fff;border-color:transparent;' : '';
-    html += '<button class="dept-tog' + activeClass + '" style="' + activeStyle + '" onclick="setView(this.dataset.dept)" data-dept="' + dept + '">' + dept + '</button>';
-  });
   // リソースタブ
   html += '<span class="filter-label" style="margin-left:8px">|</span>';
   [['resource_room','🚪 応接'],['resource_car','🚗 社用車'],['resource_hanko','🔴 印鑑']].forEach(function(r) {
@@ -1395,7 +1431,15 @@ function makeDayCell(dt, evs, other, isToday) {
   if (isToday) { const inner = document.createElement('div'); inner.className = 'day-num'; inner.textContent = dt.getDate(); numEl.appendChild(inner); numEl.className = 'day-num'; numEl.textContent = ''; const span = document.createElement('span'); span.style.cssText='width:20px;height:20px;background:var(--accent);color:#fff;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px'; span.textContent = dt.getDate(); numEl.appendChild(span); }
   else numEl.textContent = dt.getDate();
   cell.appendChild(numEl);
-  cell.onclick = () => openAddModal(ds);
+  cell.onclick = function() {
+    // スマホ（画面幅400px以下）で予定がある場合は日表示に
+    if (window.innerWidth <= 400 && dayEvs.length > 0) {
+      curDate = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+      setCalView('day');
+    } else {
+      openAddModal(ds);
+    }
+  };
 
   dayEvs.slice(0, 3).forEach(e => {
     const pill = document.createElement('div');
@@ -1404,6 +1448,7 @@ function makeDayCell(dt, evs, other, isToday) {
     const txt = document.createElement('span'); txt.textContent = (e.room ? `[${e.room}] ` : '') + e.title;
     pill.appendChild(txt);
     pill.onclick = ev => { ev.stopPropagation(); showDetail(e.id); };
+    pill.ontouchend = ev => { ev.stopPropagation(); ev.preventDefault(); showDetail(e.id); };
     cell.appendChild(pill);
   });
   if (dayEvs.length > 3) {
@@ -1496,9 +1541,8 @@ function renderRoom() {
   var resEvs = allEvents
     .filter(function(e){
       if (e.date !== ds) return false;
-      // room/car/hankoカテゴリ or roomフィールドにリソースIDが入っているもの
-      var matchRoom = e.room === activeRoom;
-      return matchRoom;
+      // roomフィールドにリソースIDが入っているもの（カテゴリに関係なく）
+      return e.room === activeRoom;
     })
     .sort(function(a,b){ return a.start_time.localeCompare(b.start_time); });
   var list = document.getElementById('roomList');
@@ -1540,7 +1584,7 @@ function openAddModal(date) {
   document.getElementById('evDate').value = date || fmtDate(new Date());
   document.getElementById('evDateEnd').value = '';
   document.getElementById('evStart').value = '09:00';
-  document.getElementById('evEnd').value = '10:00';
+  document.getElementById('evEnd').value = '10:00'; // デフォルト1時間後
   document.getElementById('evCat').value = 'deal';
   document.getElementById('evNote').value = '';
   document.getElementById('evPublic').checked = true;
@@ -1561,7 +1605,7 @@ function openAddModal(date) {
   var sw = document.getElementById('startTimeWrap'); if(sw) sw.classList.remove('hidden');
   var ew = document.getElementById('endTimeWrap'); if(ew) ew.classList.remove('hidden');
   document.getElementById('evStart').value = '09:00';
-  document.getElementById('evEnd').value = '10:00';
+  document.getElementById('evEnd').value = '10:00'; // デフォルト1時間後
   // エラー・繰り返しUI非表示
   var fe = document.getElementById('formError'); if(fe) fe.style.display='none';
   var cw = document.getElementById('conflictWarn'); if(cw) cw.classList.add('hidden');
@@ -1607,6 +1651,17 @@ function getRepeatDates(baseDate, repeat, endDate, monthDay, weekDays) {
     cur.setDate(cur.getDate() + 1);
   }
   return dates;
+}
+
+function autoSetEndTime() {
+  var start = document.getElementById('evStart').value;
+  if (!start) return;
+  var parts = start.split(':');
+  var h = parseInt(parts[0]);
+  var m = parseInt(parts[1]);
+  var endH = h + 1;
+  if (endH >= 24) endH = 23;
+  document.getElementById('evEnd').value = String(endH).padStart(2,'0') + ':' + String(m).padStart(2,'0');
 }
 
 function toggleAllDay() {
@@ -1795,7 +1850,9 @@ async function saveEvent() {
     if (carConflicts.length && !confirm(selectedCar + 'はこの時間帯に予約が入っています。それでも保存しますか？')) return;
   }
 
-  var calType = document.getElementById('evCalType') ? document.getElementById('evCalType').value : 'personal';
+  var calTypes = getSelectedCalTypes();
+  if (calTypes.length === 0) calTypes = ['personal'];
+  var calType = calTypes[0]; // メインの投稿先
   var attendeeIds = selectedAttendees.map(function(a){ return a.id; });
   // メイン予定ペイロード
   const payload = { title, date, start_time: start, end_time: end, category: cat,
@@ -1828,6 +1885,16 @@ async function saveEvent() {
     ({ error } = await sb.from('events').insert(payload));
     if (error) { toast('保存に失敗しました: ' + error.message, 'error'); return; }
     toast('予定を追加しました', 'success');
+    // 複数投稿先の場合、追加で保存
+    if (calTypes.length > 1) {
+      var extraPayloads = [];
+      calTypes.slice(1).forEach(function(ct) {
+        dateList.forEach(function(d) {
+          extraPayloads.push(Object.assign({}, payload, { date: d, calendar_type: ct }));
+        });
+      });
+      if (extraPayloads.length > 0) await sb.from('events').insert(extraPayloads);
+    }
     // 社用車予約を別レコードで保存
     if (selectedCar) {
       const carPayloads = dateList.map(function(d){ return { title, date: d, start_time: start, end_time: end,
